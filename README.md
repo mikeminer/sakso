@@ -12,6 +12,28 @@ Licenza: ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.
 
 ## Deploy della versione Web in Docker
 
+### Avvio rapido in un solo comando (one-liner)
+
+Copia e incolla un solo comando: clona `mikeminer/sakso` (o lo aggiorna se la cartella è già presente), costruisce l'immagine e avvia Sakso su `http://localhost:7890`. Servono Git e Docker Desktop, e l'autenticazione GitHub perché il repository è privato.
+
+**Windows (`cmd.exe`)**
+
+```cmd
+(if exist sakso (cd /d sakso && git pull) else (git clone https://github.com/mikeminer/sakso.git && cd /d sakso)) && docker compose up -d --build
+```
+
+**Windows (PowerShell)**
+
+```powershell
+if (Test-Path sakso) { Set-Location sakso; git pull } else { git clone https://github.com/mikeminer/sakso.git; Set-Location sakso }; docker compose up -d --build
+```
+
+**Linux / macOS (`bash`/`zsh`)**
+
+```bash
+( [ -d sakso ] && cd sakso && git pull || (git clone https://github.com/mikeminer/sakso.git && cd sakso) ) && docker compose up -d --build
+```
+
 L'immagine include Node.js 22, `ffmpeg`, `ffprobe`, `yt-dlp` e Deno. Non serve installarli sull'host. Python non è richiesto: l'immagine usa il binario standalone di `yt-dlp`.
 
 ### Avvio rapido
