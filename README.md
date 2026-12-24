@@ -20,18 +20,18 @@ L'immagine include Node.js 22, `ffmpeg`, `ffprobe`, `yt-dlp` e Deno. Non serve i
 docker compose up -d --build
 ```
 
-L'app è disponibile su `http://localhost:3000`.
+L'app è disponibile su `http://localhost:7890`.
 
 ### Avvio manuale
 
 ```bash
 docker build -t sakso:web .
-docker run -d --name sakso --restart unless-stopped -p 3000:3000 -e PORT=3000 -e NODE_ENV=production sakso:web
+docker run -d --name sakso --restart unless-stopped -p 7890:7890 -e PORT=7890 -e NODE_ENV=production sakso:web
 ```
 
 ### Porta
 
-`PORT` vale `3000` se non la imposti. Con Compose la stessa porta viene pubblicata sull'host:
+`PORT` vale `7890` se non la imposti. Con Compose la stessa porta viene pubblicata sull'host:
 
 ```bash
 PORT=8080 docker compose up -d --build
@@ -47,7 +47,7 @@ Caddy:
 
 ```caddy
 sakso.example.com {
-  reverse_proxy 127.0.0.1:3000 {
+  reverse_proxy 127.0.0.1:7890 {
     transport http {
       read_timeout 300s
       write_timeout 300s
@@ -64,7 +64,7 @@ server {
   server_name sakso.example.com;
 
   location / {
-    proxy_pass http://127.0.0.1:3000;
+    proxy_pass http://127.0.0.1:7890;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
