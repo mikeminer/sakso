@@ -122,6 +122,24 @@ Le Release GitHub `v1.0.0` contengono le app portabili:
 - macOS Intel: `Sakso-1.0.0-macos-x64.zip`
 - Ubuntu: `Sakso-1.0.0-linux-x86_64.AppImage` e `Sakso-1.0.0-linux-amd64.deb`
 
+## Windows XP SP3 (32-bit)
+
+Windows XP non può eseguire Electron, Node.js o Deno. L'edizione XP è un programma Win32 nativo, `SaksoXP.exe`, distribuito come zip portatile:
+
+- `Sakso-1.0.0-windows-xp-x86.zip`
+
+Lo zip contiene `SaksoXP.exe`, `LEGGIMI-XP.txt` e la cartella `bin\` con `yt-dlp.exe` per Windows XP, QuickJS 32-bit (`qjs.exe`), `ffmpeg.exe` per XP e le DLL necessarie.
+
+Requisiti: Windows XP Service Pack 3, 32 bit. Estrai tutto lo zip, poi apri `SaksoXP.exe`. Incolla un link YouTube, scegli FLAC lossless, MP3 320 kbps o MP3 256 kbps, conferma la cartella (di default il Desktop) e premi **Scarica**.
+
+Per compilare da Linux servono `g++-mingw-w64-i686`, `mingw-w64-tools`, `p7zip-full`, `zip`, `unzip` e Python 3:
+
+```bash
+desktop-xp/build-xp.sh
+```
+
+Lo script cross-compila `SaksoXP.exe` con `i686-w64-mingw32-g++` (`-D_WIN32_WINNT=0x0501`, subsystem 5.01), scarica i binari XP, verifica ogni `.exe` / `.dll` con `desktop-xp/verify-xp-pe.py` e crea lo zip più `SHA256SUMS-xp`.
+
 Le app desktop includono già Node, `yt-dlp`, `ffmpeg`, `ffprobe` e Deno.
 
 - Windows: apri l'eseguibile portable. Al primo avvio SmartScreen può mostrare un avviso perché il file non è firmato: scegli **Ulteriori informazioni** e poi **Esegui comunque**.
