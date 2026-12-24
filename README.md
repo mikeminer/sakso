@@ -1,2 +1,150 @@
-# sakso
-Sakso — YouTube to FLAC/MP3 desktop &amp; web app (ANIMA Industrie Cibernetiche SRLS)
+# Sakso
+
+Sakso è un'app web in italiano per incollare un link YouTube e scaricare l'audio. Funziona con `youtube.com/watch`, `youtu.be`, Shorts e YouTube Music. Dopo l'anteprima di copertina, titolo e canale puoi esportare:
+
+- **FLAC lossless**, convertito direttamente dal miglior flusso audio originale
+- **MP3 320 kbps**
+- **MP3 256 kbps**
+
+Il file include titolo e artista quando YouTube li fornisce, e la copertina quando è possibile incorporarla.
+
+Licenza: ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.
+
+## Deploy della versione Web in Docker
+
+L'immagine include Node.js 22, `ffmpeg`, `ffprobe`, `yt-dlp` e Deno. Non serve installarli sull'host. Python non è richiesto: l'immagine usa il binario standalone di `yt-dlp`.
+
+### Avvio rapido
+
+```bash
+docker compose up -d --build
+```
+
+L'app è disponibile su `http://localhost:3000`.
+
+### Avvio manuale
+
+```bash
+docker build -t sakso:web .
+docker run -d --name sakso --restart unless-stopped -p 3000:3000 -e PORT=3000 -e NODE_ENV=production sakso:web
+```
+
+### Porta
+
+`PORT` vale `3000` se non la imposti. Con Compose la stessa porta viene pubblicata sull'host:
+
+```bash
+PORT=8080 docker compose up -d --build
+```
+
+In questo caso Sakso risponde su `http://localhost:8080`.
+
+### Reverse proxy
+
+Le conversioni FLAC lunghe possono richiedere alcuni minuti. Il proxy deve lasciare aperta la richiesta almeno quanto `POST /api/jobs`, che può durare fino a 300 secondi.
+
+Caddy:
+
+```caddy
+sakso.example.com {
+  reverse_proxy 127.0.0.1:3000 {
+    transport http {
+      read_timeout 300s
+      write_timeout 300s
+    }
+  }
+}
+```
+
+Nginx:
+
+```nginx
+server {
+  listen 80;
+  server_name sakso.example.com;
+
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+    proxy_buffering off;
+  }
+}
+```
+
+Compose monta `/tmp` in memoria, con limite di 1 GB, e limita il container a 2 GB di RAM. Un FLAC lungo resta in `/tmp` durante la conversione: se serve più spazio, aumenta `tmpfs` e `mem_limit` in `docker-compose.yml`.
+
+### Aggiornare yt-dlp
+
+`yt-dlp` viene scaricato durante la build. Per aggiornarlo ricostruisci l'immagine:
+
+```bash
+docker compose build --no-cache
+docker compose up -d
+```
+
+YouTube può rifiutare i download dagli indirizzi dei server. In quel caso l'app mostra un errore in italiano. Un proxy per `yt-dlp` si imposta con `YTDLP_PROXY`. Un file di cookie si imposta con `YTDLP_COOKIES_FILE`.
+
+## Sviluppo locale
+
+Requisiti:
+
+- Node.js 22 o successivo
+- `ffmpeg` e `ffprobe`
+- `yt-dlp`
+- Deno, oppure Node come runtime JavaScript per `yt-dlp`
+
+Su Linux, se mancano, l'avvio prova a scaricare `yt-dlp`, `ffmpeg` e Deno in `.runtime`.
+
+```bash
+npm install
+npm run dev
+```
+
+L'app di sviluppo ascolta su `http://127.0.0.1:43123`.
+
+```bash
+npm test
+npm run build
+npm start
+```
+
+## App Desktop
+
+Le Release GitHub `v1.0.0` contengono le app portabili:
+
+- Windows: `Sakso-1.0.0-windows-x64.exe`
+- macOS Apple Silicon: `Sakso-1.0.0-macos-arm64.zip`
+- macOS Intel: `Sakso-1.0.0-macos-x64.zip`
+- Ubuntu: `Sakso-1.0.0-linux-x86_64.AppImage` e `Sakso-1.0.0-linux-amd64.deb`
+
+Le app desktop includono già Node, `yt-dlp`, `ffmpeg`, `ffprobe` e Deno.
+
+- Windows: apri l'eseguibile portable. Al primo avvio SmartScreen può mostrare un avviso perché il file non è firmato: scegli **Ulteriori informazioni** e poi **Esegui comunque**.
+- macOS: estrai lo zip e apri `Sakso.app`. Al primo avvio Gatekeeper può bloccare l'app perché non è firmata: fai clic destro sull'icona, scegli **Apri**, poi conferma. Se macOS dice che l'app è danneggiata, esegui `xattr -dr com.apple.quarantine Sakso.app`.
+- Ubuntu: `chmod +x Sakso-1.0.0-linux-x86_64.AppImage` e avvialo, oppure installa il pacchetto `.deb`.
+
+Per compilare da sorgente servono Node.js 22 e, su Linux, anche `zip`, `unzip` e `tar`.
+
+```bash
+npm install
+npm run desktop:dist
+```
+
+`npm run desktop:dist` crea i pacchetti del sistema corrente. Da Linux, `npm run desktop:dist:all` crea anche l'eseguibile Windows portable e gli zip macOS. Il workflow `.github/workflows/desktop-release.yml` ripete le build native su `windows-latest`, `macos-latest`, `macos-15-intel` e `ubuntu-latest`.
+
+## Uso
+
+1. Incolla un link `youtube.com/watch`, `youtu.be`, `youtube.com/shorts` o `music.youtube.com`.
+2. Controlla l'anteprima.
+3. Scegli **Scarica FLAC**, **Scarica MP3 320 kbps** oppure **Scarica MP3 256 kbps**.
+
+Usa Sakso solo per contenuti che puoi scaricare.
+
+## Licenza
+
+Copyright ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.

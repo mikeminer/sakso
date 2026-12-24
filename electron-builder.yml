@@ -1,0 +1,54 @@
+appId: it.industriecibernetiche.sakso
+productName: Sakso
+copyright: Copyright © 2026 ANIMA Industrie Cibernetiche SRLS
+asar: true
+npmRebuild: false
+electronVersion: 45.8.2
+directories:
+  output: desktop/out
+  buildResources: desktop/icons
+files:
+  - desktop/main.cjs
+  - package.json
+  - "!node_modules/**/*"
+  - "!desktop/dist/**/*"
+  - "!desktop/out/**/*"
+  - "!desktop/cache/**/*"
+extraResources:
+  - from: desktop/dist/sakso-server.tar
+    to: sakso-server.tar
+  - from: desktop/dist/runtime
+    to: runtime
+    filter:
+      - "**/*"
+  - from: desktop/icons/icon.png
+    to: icons/icon.png
+linux:
+  target:
+    - AppImage
+    - deb
+  category: AudioVideo
+  icon: desktop/icons/icon.png
+  artifactName: Sakso-${version}-linux-${arch}.${ext}
+  executableName: sakso
+  syncDesktopName: true
+  synopsis: Audio da YouTube in FLAC e MP3
+  description: Sakso scarica l'audio di un link YouTube in FLAC lossless oppure in MP3 a 320 o 256 kbps.
+win:
+  target:
+    - portable
+  icon: desktop/icons/icon.ico
+  artifactName: Sakso-${version}-windows-${arch}.${ext}
+  executableName: Sakso
+portable:
+  artifactName: Sakso-${version}-windows-${arch}.exe
+mac:
+  target:
+    - zip
+    - dmg
+  category: public.app-category.music
+  icon: desktop/icons/icon.icns
+  artifactName: Sakso-${version}-macos-${arch}.${ext}
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false

@@ -1,0 +1,13 @@
+node_modules
+.next
+.runtime
+out
+.env
+.env.*
+*.mp3
+*.log
+.DS_Store
+desktop/cache
+desktop/dist
+desktop/out
+desktop/stage-mac
