@@ -1,0 +1,40 @@
+{
+  "name": "sakso",
+  "productName": "Sakso",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sakso scarica l'audio di un link YouTube in FLAC lossless oppure in MP3 a 320 o 256 kbps.",
+  "author": "ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>",
+  "homepage": "https://sakso.apps.grok.bot",
+  "desktopName": "sakso.desktop",
+  "main": "desktop/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/start.mjs dev",
+    "build": "node scripts/ensure-runtime.mjs && next build",
+    "start": "node scripts/start.mjs start",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "desktop:icons": "node scripts/render-icons.mjs",
+    "desktop:prepare": "node scripts/prepare-desktop.mjs",
+    "desktop:dist": "node scripts/package-desktop.mjs",
+    "desktop:dist:all": "node scripts/package-desktop.mjs --all"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.4.4",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "png-to-ico": "^3.0.1",
+    "typescript": "^7.1.2"
+  }
+}

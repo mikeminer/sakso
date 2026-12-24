@@ -1,0 +1,30 @@
+services:
+  sakso:
+    build: .
+    image: sakso:web
+    container_name: sakso
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    environment:
+      NODE_ENV: production
+      PORT: "${PORT:-3000}"
+      HOST: "0.0.0.0"
+      YT_MP3_RUNTIME_DIR: /opt/sakso/runtime
+      YT_MP3_PREFER_BUNDLED: "1"
+      YTDLP_PROXY: "${YTDLP_PROXY:-}"
+      YTDLP_COOKIES_FILE: "${YTDLP_COOKIES_FILE:-}"
+    mem_limit: 2g
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 25s

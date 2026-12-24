@@ -1,0 +1,202 @@
+const { app, BrowserWindow, dialog, session } = require("electron");
+const { spawn, spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const net = require("node:net");
+const path = require("node:path");
+
+let serverProcess = null;
+let mainWindow = null;
+let quitting = false;
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+}
+
+function resourcesRoot() {
+  if (app.isPackaged) return process.resourcesPath;
+  return path.join(__dirname, "dist");
+}
+
+function iconPath() {
+  const packaged = path.join(resourcesRoot(), "icons", "icon.png");
+  if (fs.existsSync(packaged)) return packaged;
+  return path.join(__dirname, "icons", "icon.png");
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = address && typeof address === "object" ? address.port : 0;
+      server.close((error) => (error ? reject(error) : resolve(port)));
+    });
+    server.on("error", reject);
+  });
+}
+
+async function waitForServer(url, timeoutMs) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    if (serverProcess && serverProcess.exitCode != null) {
+      throw new Error("server-exited");
+    }
+    try {
+      const response = await fetch(url, { cache: "no-store" });
+      if (response.ok) return;
+    } catch {
+      // The local server is still starting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error("server-timeout");
+}
+
+function appendLog(chunk) {
+  try {
+    const logFile = path.join(app.getPath("userData"), "sakso.log");
+    fs.appendFileSync(logFile, chunk);
+  } catch {
+    // Logging must never block startup.
+  }
+}
+
+function ensureServerApp() {
+  const root = resourcesRoot();
+  const archive = path.join(root, "sakso-server.tar");
+  const appDir = app.isPackaged ? path.join(app.getPath("userData"), "server") : path.join(root, "sakso");
+  const marker = path.join(appDir, ".sakso-version");
+  const version = app.getVersion();
+  if (fs.existsSync(path.join(appDir, "server.js")) && fs.existsSync(marker) && fs.readFileSync(marker, "utf8").trim() === version) {
+    return appDir;
+  }
+  if (!app.isPackaged) {
+    if (!fs.existsSync(path.join(appDir, "server.js"))) throw new Error("missing-server");
+    return appDir;
+  }
+  if (!fs.existsSync(archive)) throw new Error("missing-server");
+  fs.rmSync(appDir, { recursive: true, force: true });
+  fs.mkdirSync(appDir, { recursive: true });
+  const extracted = spawnSync("tar", ["-xf", archive, "-C", appDir], { windowsHide: true });
+  if (extracted.status !== 0 || !fs.existsSync(path.join(appDir, "server.js"))) {
+    throw new Error("extract-failed");
+  }
+  fs.writeFileSync(marker, `${version}\n`);
+  return appDir;
+}
+
+async function startServer() {
+  const root = resourcesRoot();
+  const appDir = ensureServerApp();
+  const runtimeDir = path.join(root, "runtime");
+  const serverJs = path.join(appDir, "server.js");
+  if (!fs.existsSync(serverJs)) {
+    throw new Error("missing-server");
+  }
+
+  const port = await freePort();
+  serverProcess = spawn(process.execPath, [serverJs], {
+    cwd: appDir,
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: "1",
+      NODE_ENV: "production",
+      PORT: String(port),
+      HOSTNAME: "127.0.0.1",
+      YT_MP3_RUNTIME_DIR: runtimeDir,
+      YT_MP3_PREFER_BUNDLED: "1",
+      SAKSO_DESKTOP: "1",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+
+  serverProcess.stdout.on("data", appendLog);
+  serverProcess.stderr.on("data", appendLog);
+  serverProcess.on("exit", (code) => {
+    appendLog(`server exited: ${code}\n`);
+    if (!quitting && mainWindow) {
+      dialog.showErrorBox("Sakso", "Il server locale si è chiuso. Riavvia l'app.");
+    }
+  });
+
+  await waitForServer(`http://127.0.0.1:${port}/`, 45000);
+  return port;
+}
+
+function stopServer() {
+  if (!serverProcess || serverProcess.killed) return;
+  serverProcess.kill();
+  serverProcess = null;
+}
+
+async function createWindow() {
+  const port = await startServer();
+  mainWindow = new BrowserWindow({
+    width: 980,
+    height: 820,
+    minWidth: 390,
+    minHeight: 640,
+    title: "Sakso",
+    backgroundColor: "#f3efe6",
+    autoHideMenuBar: true,
+    icon: iconPath(),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith(`http://127.0.0.1:${port}`)) event.preventDefault();
+  });
+
+  session.defaultSession.on("will-download", (_event, item) => {
+    item.setSaveDialogOptions({
+      title: "Salva audio",
+      defaultPath: path.join(app.getPath("downloads"), item.getFilename()),
+      buttonLabel: "Salva",
+    });
+  });
+
+  await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+}
+
+app.setName("Sakso");
+
+app.whenReady().then(async () => {
+  if (!gotLock) return;
+  try {
+    await createWindow();
+  } catch (error) {
+    appendLog(`${error instanceof Error ? error.stack || error.message : String(error)}\n`);
+    dialog.showErrorBox(
+      "Sakso",
+      "Sakso non è riuscito ad avviarsi. Controlla che l'app sia stata estratta per intero e riprova.",
+    );
+    app.quit();
+  }
+});
+
+app.on("before-quit", () => {
+  quitting = true;
+  stopServer();
+});
+
+app.on("window-all-closed", () => {
+  quitting = true;
+  stopServer();
+  app.quit();
+});
