@@ -18,7 +18,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3000 \
+    PORT=7890 \
     HOST=0.0.0.0 \
     YT_MP3_RUNTIME_DIR=/opt/sakso/runtime \
     YT_MP3_PREFER_BUNDLED=1 \
@@ -54,9 +54,9 @@ COPY --from=builder /app/app ./app
 
 RUN npm prune --omit=dev && npm cache clean --force
 
-EXPOSE 3000
+EXPOSE 7890
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=25s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 7890) + '/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["npm", "start"]
