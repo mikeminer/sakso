@@ -13,6 +13,8 @@
     "dev": "node scripts/start.mjs dev",
     "build": "node scripts/ensure-runtime.mjs && next build",
     "start": "node scripts/start.mjs start",
+    "serve": "node scripts/serve.mjs",
+    "fetch-runtime": "node scripts/fetch-runtime.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "desktop:icons": "node scripts/render-icons.mjs",
     "desktop:prepare": "node scripts/prepare-desktop.mjs",

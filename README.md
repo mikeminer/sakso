@@ -13,6 +13,64 @@ Il file include titolo e artista quando YouTube li fornisce, e la copertina quan
 
 Licenza: ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.
 
+## Avvio come server senza Docker (one-liner)
+
+Copia e incolla un solo comando: clona `mikeminer/sakso` (o aggiorna la cartella se è già presente), scarica gli strumenti audio in `.runtime` e avvia Sakso come server locale su `http://localhost:7890`. Non serve Docker e non serve un installer.
+
+Requisiti:
+
+- Git
+- Node.js 22 o successivo
+- Autenticazione GitHub, perché il repository è privato
+
+Al primo avvio lo script installa le dipendenze npm, scarica `yt-dlp`, `ffmpeg`, `ffprobe` e Deno per il sistema in uso, compila l'app e la avvia. I download successivi saltano gli strumenti già presenti.
+
+**Windows (`cmd.exe`)**
+
+```cmd
+(if exist sakso (cd /d sakso && git pull) else (git clone https://github.com/mikeminer/sakso.git && cd /d sakso)) && start-server.cmd
+```
+
+**Windows (PowerShell)**
+
+```powershell
+if (Test-Path sakso) { Set-Location sakso; git pull } else { git clone https://github.com/mikeminer/sakso.git; Set-Location sakso }; powershell -ExecutionPolicy Bypass -File .\start-server.ps1
+```
+
+**macOS / Linux (`bash`/`zsh`)**
+
+```bash
+( [ -d sakso ] && cd sakso && git pull || (git clone https://github.com/mikeminer/sakso.git && cd sakso) ) && chmod +x start-server.sh && ./start-server.sh
+```
+
+L'app resta in esecuzione nel terminale. Aprila su `http://localhost:7890`. Per fermarla premi `Ctrl+C`.
+
+Di default il server ascolta solo in locale (`127.0.0.1`). Per cambiare porta:
+
+```bash
+PORT=8080 npm run serve
+```
+
+Su Windows `cmd.exe`:
+
+```cmd
+set PORT=8080&& npm run serve
+```
+
+Su PowerShell:
+
+```powershell
+$env:PORT=8080; npm run serve
+```
+
+Per esporre il server sulla rete locale imposta anche `HOST=0.0.0.0`.
+
+Per aggiornare Sakso riesegui lo stesso one-liner: fa `git pull` e riavvia. Per aggiornare solo `yt-dlp` (e gli altri strumenti in `.runtime`):
+
+```bash
+npm run fetch-runtime -- --force
+```
+
 ## Deploy della versione Web in Docker
 
 ### Avvio rapido in un solo comando (one-liner)
@@ -123,7 +181,7 @@ Requisiti:
 - `yt-dlp`
 - Deno, oppure Node come runtime JavaScript per `yt-dlp`
 
-Su Linux, se mancano, l'avvio prova a scaricare `yt-dlp`, `ffmpeg` e Deno in `.runtime`.
+Se mancano, l'avvio scarica `yt-dlp`, `ffmpeg`, `ffprobe` e Deno in `.runtime` su Windows, macOS e Linux.
 
 ```bash
 npm install
@@ -131,6 +189,15 @@ npm run dev
 ```
 
 L'app di sviluppo ascolta su `http://127.0.0.1:43123`.
+
+Per il server di produzione in locale, senza Docker:
+
+```bash
+npm install
+npm run serve
+```
+
+`npm run serve` usa la porta `7890` e l'indirizzo `127.0.0.1`, salvo `PORT` e `HOST`.
 
 ```bash
 npm test
