@@ -11,8 +11,8 @@
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "sakso_xp.manifest"
 
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -22,12 +22,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "ANIMA Industrie Cibernetiche SRLS"
       VALUE "FileDescription", "Sakso — Edizione Windows XP"
-      VALUE "FileVersion", "1.0.0"
+      VALUE "FileVersion", "1.1.0"
       VALUE "InternalName", "SaksoXP"
       VALUE "LegalCopyright", "Copyright (c) 2026 ANIMA Industrie Cibernetiche SRLS"
       VALUE "OriginalFilename", "SaksoXP.exe"
       VALUE "ProductName", "Sakso"
-      VALUE "ProductVersion", "1.0.0"
+      VALUE "ProductVersion", "1.1.0"
     END
   END
   BLOCK "VarFileInfo"

@@ -327,17 +327,29 @@ static DWORD RunOneDownload(DownloadJob *job, const wchar_t *url) {
     wchar_t outtmpl[MAX_PATH + 32];
     _snwprintf(outtmpl, MAX_PATH + 31, L"%s\\%%(title)s.%%(ext)s", job->dest);
 
-    wchar_t qUrl[1200], qOut[MAX_PATH + 64];
+    wchar_t qjs[MAX_PATH];
+    _snwprintf(qjs, MAX_PATH - 1, L"%s\\qjs.exe", g_binDir);
+    qjs[MAX_PATH - 1] = 0;
+
+    wchar_t jsRuntime[MAX_PATH + 16];
+    _snwprintf(jsRuntime, MAX_PATH + 15, L"quickjs:%s", qjs);
+    jsRuntime[MAX_PATH + 15] = 0;
+
+    wchar_t qUrl[1200], qOut[MAX_PATH + 64], qJsRuntime[MAX_PATH + 32], qBin[MAX_PATH + 8];
     QuoteArg(url, qUrl, 1200);
     QuoteArg(outtmpl, qOut, MAX_PATH + 64);
+    QuoteArg(jsRuntime, qJsRuntime, MAX_PATH + 32);
+    QuoteArg(g_binDir, qBin, MAX_PATH + 8);
 
     wchar_t cmd[4096];
     if (job->useQuality) {
         _snwprintf(
             cmd,
             4095,
-            L"\"%s\" --no-playlist --newline --no-color --js-runtimes quickjs:bin\\qjs.exe --ffmpeg-location bin -x --audio-format %s --audio-quality %s -o %s %s",
+            L"\"%s\" --no-playlist --newline --no-color --js-runtimes %s --ffmpeg-location %s -x --audio-format %s --audio-quality %s -o %s %s",
             ytdlp,
+            qJsRuntime,
+            qBin,
             job->format,
             job->quality,
             qOut,
@@ -347,8 +359,10 @@ static DWORD RunOneDownload(DownloadJob *job, const wchar_t *url) {
         _snwprintf(
             cmd,
             4095,
-            L"\"%s\" --no-playlist --newline --no-color --js-runtimes quickjs:bin\\qjs.exe --ffmpeg-location bin -x --audio-format %s -o %s %s",
+            L"\"%s\" --no-playlist --newline --no-color --js-runtimes %s --ffmpeg-location %s -x --audio-format %s -o %s %s",
             ytdlp,
+            qJsRuntime,
+            qBin,
             job->format,
             qOut,
             qUrl
@@ -861,6 +875,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     g_inst = inst;
     InitializeCriticalSection(&g_cs);
     GetAppDirectory();
+    if (g_appDir[0]) SetCurrentDirectoryW(g_appDir);
 
     INITCOMMONCONTROLSEX icc;
     icc.dwSize = sizeof(icc);

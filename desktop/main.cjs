@@ -69,6 +69,77 @@ function appendLog(chunk) {
   }
 }
 
+function toolFileName(name) {
+  const exe = process.platform === "win32" ? `${name}.exe` : name;
+  return exe;
+}
+
+function resolveTool(runtimeDir, name) {
+  const candidates = process.platform === "win32"
+    ? [path.join(runtimeDir, `${name}.exe`), path.join(runtimeDir, name)]
+    : [path.join(runtimeDir, name), path.join(runtimeDir, `${name}.exe`)];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || candidates[0];
+}
+
+function chmodRuntimeTools(runtimeDir) {
+  if (process.platform === "win32") return;
+  for (const name of ["yt-dlp", "ffmpeg", "ffprobe", "deno"]) {
+    const file = path.join(runtimeDir, name);
+    try {
+      if (fs.existsSync(file)) fs.chmodSync(file, 0o755);
+    } catch (error) {
+      appendLog(`chmod failed for ${file}: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  }
+}
+
+function copyRuntimeTools(sourceDir, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const name of fs.readdirSync(sourceDir)) {
+    const from = path.join(sourceDir, name);
+    const to = path.join(destDir, name);
+    const stat = fs.statSync(from);
+    if (!stat.isFile()) continue;
+    fs.copyFileSync(from, to);
+  }
+  chmodRuntimeTools(destDir);
+}
+
+function prepareRuntimeDir() {
+  const sourceDir = path.join(resourcesRoot(), "runtime");
+  chmodRuntimeTools(sourceDir);
+  if (!app.isPackaged) return sourceDir;
+
+  const destDir = path.join(app.getPath("userData"), "runtime");
+  const marker = path.join(destDir, ".sakso-runtime-version");
+  const version = app.getVersion();
+  const ready = fs.existsSync(path.join(destDir, toolFileName("yt-dlp")))
+    || fs.existsSync(path.join(destDir, "yt-dlp"))
+    || fs.existsSync(path.join(destDir, "yt-dlp.exe"));
+  if (ready && fs.existsSync(marker) && fs.readFileSync(marker, "utf8").trim() === version) {
+    chmodRuntimeTools(destDir);
+    return destDir;
+  }
+  if (!fs.existsSync(sourceDir)) {
+    appendToolsLog(`bundled runtime missing: ${sourceDir}`);
+    return sourceDir;
+  }
+  fs.rmSync(destDir, { recursive: true, force: true });
+  copyRuntimeTools(sourceDir, destDir);
+  fs.writeFileSync(marker, `${version}\n`);
+  appendToolsLog(`copied runtime tools from ${sourceDir} to ${destDir}`);
+  return destDir;
+}
+
+function appendToolsLog(line) {
+  try {
+    const logFile = path.join(app.getPath("userData"), "sakso-tools.log");
+    fs.appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`);
+  } catch {
+    // Diagnostics must never block startup.
+  }
+}
+
 function ensureServerApp() {
   const root = resourcesRoot();
   const archive = path.join(root, "sakso-server.tar");
@@ -94,13 +165,22 @@ function ensureServerApp() {
 }
 
 async function startServer() {
-  const root = resourcesRoot();
   const appDir = ensureServerApp();
-  const runtimeDir = path.join(root, "runtime");
+  const runtimeDir = prepareRuntimeDir();
   const serverJs = path.join(appDir, "server.js");
   if (!fs.existsSync(serverJs)) {
     throw new Error("missing-server");
   }
+
+  const ytDlp = resolveTool(runtimeDir, "yt-dlp");
+  const ffmpeg = resolveTool(runtimeDir, "ffmpeg");
+  const ffprobe = resolveTool(runtimeDir, "ffprobe");
+  const deno = resolveTool(runtimeDir, "deno");
+  appendToolsLog(`runtimeDir=${runtimeDir}`);
+  appendToolsLog(`yt-dlp=${ytDlp} exists=${fs.existsSync(ytDlp)}`);
+  appendToolsLog(`ffmpeg=${ffmpeg} exists=${fs.existsSync(ffmpeg)}`);
+  appendToolsLog(`ffprobe=${ffprobe} exists=${fs.existsSync(ffprobe)}`);
+  appendToolsLog(`deno=${deno} exists=${fs.existsSync(deno)}`);
 
   const port = await freePort();
   serverProcess = spawn(process.execPath, [serverJs], {
@@ -114,6 +194,11 @@ async function startServer() {
       YT_MP3_RUNTIME_DIR: runtimeDir,
       YT_MP3_PREFER_BUNDLED: "1",
       SAKSO_DESKTOP: "1",
+      SAKSO_USER_DATA: app.getPath("userData"),
+      YTDLP_PATH: ytDlp,
+      FFMPEG_PATH: ffmpeg,
+      FFPROBE_PATH: ffprobe,
+      DENO_PATH: deno,
     },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
