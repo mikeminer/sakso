@@ -73,6 +73,7 @@ async function packageMacFromLinux(arch) {
   await rm(outDir, { recursive: true, force: true });
   await mkdir(stage, { recursive: true });
   await cp(path.join(root, "desktop", "main.cjs"), path.join(stage, "main.cjs"));
+  await cp(path.join(root, "desktop", "preload.cjs"), path.join(stage, "preload.cjs"));
   await writeFile(
     path.join(stage, "package.json"),
     `${JSON.stringify({ name: "sakso", productName: "Sakso", version: "1.0.0", main: "main.cjs" }, null, 2)}\n`,

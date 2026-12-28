@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, session } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, session } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -7,6 +7,7 @@ const path = require("node:path");
 let serverProcess = null;
 let mainWindow = null;
 let quitting = false;
+let batchOutputDir = null;
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -152,6 +153,7 @@ async function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      preload: path.join(__dirname, "preload.cjs"),
     },
   });
 
@@ -161,6 +163,10 @@ async function createWindow() {
   });
 
   session.defaultSession.on("will-download", (_event, item) => {
+    if (batchOutputDir) {
+      item.setSavePath(uniqueDestination(batchOutputDir, item.getFilename()));
+      return;
+    }
     item.setSaveDialogOptions({
       title: "Salva audio",
       defaultPath: path.join(app.getPath("downloads"), item.getFilename()),
@@ -173,6 +179,33 @@ async function createWindow() {
     mainWindow = null;
   });
 }
+
+function uniqueDestination(folder, filename) {
+  const parsed = path.parse(filename || "audio-youtube");
+  let candidate = path.join(folder, parsed.base);
+  let index = 2;
+  while (fs.existsSync(candidate)) {
+    candidate = path.join(folder, `${parsed.name}-${index}${parsed.ext}`);
+    index += 1;
+  }
+  return candidate;
+}
+
+ipcMain.handle("sakso:choose-output-folder", async () => {
+  const result = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: "Scegli la cartella di destinazione",
+    defaultPath: batchOutputDir || app.getPath("downloads"),
+    buttonLabel: "Salva qui",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  batchOutputDir = result.filePaths[0];
+  return batchOutputDir;
+});
+
+ipcMain.handle("sakso:clear-output-folder", async () => {
+  batchOutputDir = null;
+});
 
 app.setName("Sakso");
 

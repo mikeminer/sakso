@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   let workDir: string | null = null;
 
   try {
-    if (!allowRequest(`jobs:${clientKey(request)}`, 8, 10 * 60_000)) {
+    if (!allowRequest(`jobs:${clientKey(request)}`, 60, 10 * 60_000)) {
       throw new AppError("Troppe conversioni. Riprova tra qualche minuto.", 429);
     }
 

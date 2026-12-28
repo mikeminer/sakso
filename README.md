@@ -1,12 +1,15 @@
 # Sakso
 
-Sakso è un'app web in italiano per incollare un link YouTube e scaricare l'audio. Funziona con `youtube.com/watch`, `youtu.be`, Shorts e YouTube Music. Dopo l'anteprima di copertina, titolo e canale puoi esportare:
+Sakso è un'app web in italiano per incollare uno o più link YouTube, uno per riga, e scaricare l'audio. Funziona con `youtube.com/watch`, `youtu.be`, Shorts e YouTube Music. Dopo l'anteprima di copertina, titolo e canale (quando c'è un solo link) puoi esportare:
 
+- **WAV non compresso**, PCM tramite ffmpeg
 - **FLAC lossless**, convertito direttamente dal miglior flusso audio originale
 - **MP3 320 kbps**
 - **MP3 256 kbps**
 
-Il file include titolo e artista quando YouTube li fornisce, e la copertina quando è possibile incorporarla.
+Puoi incollare più link, uno per riga. Le righe vuote vengono ignorate, i duplicati vengono rimossi e le righe non valide vengono segnalate senza bloccare i link corretti. Il formato scelto vale per tutta la coda. Il limite è 50 link per volta. Quando almeno due file sono pronti puoi scaricarli insieme in uno ZIP.
+
+Il file include titolo e artista quando YouTube li fornisce, e la copertina quando è possibile incorporarla. Il WAV riceve i metadati disponibili; la copertina non viene incorporata in quel formato.
 
 Licenza: ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.
 
@@ -63,7 +66,7 @@ In questo caso Sakso risponde su `http://localhost:8080`.
 
 ### Reverse proxy
 
-Le conversioni FLAC lunghe possono richiedere alcuni minuti. Il proxy deve lasciare aperta la richiesta almeno quanto `POST /api/jobs`, che può durare fino a 300 secondi.
+Le conversioni FLAC o WAV lunghe possono richiedere alcuni minuti. Il proxy deve lasciare aperta la richiesta almeno quanto `POST /api/jobs`, che può durare fino a 300 secondi.
 
 Caddy:
 
@@ -98,7 +101,7 @@ server {
 }
 ```
 
-Compose monta `/tmp` in memoria, con limite di 1 GB, e limita il container a 2 GB di RAM. Un FLAC lungo resta in `/tmp` durante la conversione: se serve più spazio, aumenta `tmpfs` e `mem_limit` in `docker-compose.yml`.
+Compose monta `/tmp` in memoria, con limite di 1 GB, e limita il container a 2 GB di RAM. Un FLAC o un WAV lungo resta in `/tmp` durante la conversione: se serve più spazio, aumenta `tmpfs` e `mem_limit` in `docker-compose.yml`.
 
 ### Aggiornare yt-dlp
 
@@ -144,6 +147,8 @@ Le Release GitHub `v1.0.0` contengono le app portabili:
 - macOS Intel: `Sakso-1.0.0-macos-x64.zip`
 - Ubuntu: `Sakso-1.0.0-linux-x86_64.AppImage` e `Sakso-1.0.0-linux-amd64.deb`
 
+L'app desktop usa la stessa interfaccia della versione web, quindi supporta WAV e i download multipli. Con più link scegli una cartella e i file vengono salvati uno dopo l'altro.
+
 ## Windows XP SP3 (32-bit)
 
 Windows XP non può eseguire Electron, Node.js o Deno. L'edizione XP è un programma Win32 nativo, `SaksoXP.exe`, distribuito come zip portatile:
@@ -152,7 +157,7 @@ Windows XP non può eseguire Electron, Node.js o Deno. L'edizione XP è un progr
 
 Lo zip contiene `SaksoXP.exe`, `LEGGIMI-XP.txt` e la cartella `bin\` con `yt-dlp.exe` per Windows XP, QuickJS 32-bit (`qjs.exe`), `ffmpeg.exe` per XP e le DLL necessarie.
 
-Requisiti: Windows XP Service Pack 3, 32 bit. Estrai tutto lo zip, poi apri `SaksoXP.exe`. Incolla un link YouTube, scegli FLAC lossless, MP3 320 kbps o MP3 256 kbps, conferma la cartella (di default il Desktop) e premi **Scarica**.
+Requisiti: Windows XP Service Pack 3, 32 bit. Estrai tutto lo zip, poi apri `SaksoXP.exe`. Incolla uno o più link YouTube, uno per riga, scegli WAV, FLAC lossless, MP3 320 kbps o MP3 256 kbps, conferma la cartella (di default il Desktop) e premi **Scarica**. I link vengono elaborati in sequenza; alla fine compare il riepilogo `X completati, Y errori`.
 
 Per compilare da Linux servono `g++-mingw-w64-i686`, `mingw-w64-tools`, `p7zip-full`, `zip`, `unzip` e Python 3:
 
@@ -179,9 +184,10 @@ npm run desktop:dist
 
 ## Uso
 
-1. Incolla un link `youtube.com/watch`, `youtu.be`, `youtube.com/shorts` o `music.youtube.com`.
-2. Controlla l'anteprima.
-3. Scegli **Scarica FLAC**, **Scarica MP3 320 kbps** oppure **Scarica MP3 256 kbps**.
+1. Incolla uno o più link `youtube.com/watch`, `youtu.be`, `youtube.com/shorts` o `music.youtube.com`, uno per riga.
+2. Se c'è un solo link, controlla l'anteprima.
+3. Scegli **Scarica WAV**, **Scarica FLAC**, **Scarica MP3 320 kbps** oppure **Scarica MP3 256 kbps**.
+4. Segui la coda: ogni file si può riscaricare, e con due o più file pronti compare **Scarica tutto (ZIP)**.
 
 Usa Sakso solo per contenuti che puoi scaricare.
 

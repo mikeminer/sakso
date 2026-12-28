@@ -5,7 +5,11 @@ out
 .env
 .env.*
 *.mp3
+*.flac
+*.wav
+*.zip
 *.log
+tsconfig.tsbuildinfo
 .DS_Store
 desktop/cache
 desktop/dist

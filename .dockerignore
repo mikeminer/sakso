@@ -9,6 +9,9 @@ out
 *.log
 *.mp3
 *.flac
+*.wav
+desktop-xp
+Sakso-1.0.0-windows-xp-x86.zip
 desktop/cache
 desktop/dist
 desktop/out

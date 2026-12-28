@@ -77,9 +77,8 @@ export async function downloadAudio(options: {
   options.onProgress(converting);
 
   const outputTemplate = path.join(options.workDir, "audio.%(ext)s");
-  const formatArgs = options.choice.format === "flac"
-    ? ["--audio-format", "flac"]
-    : ["--audio-format", "mp3", "--audio-quality", `${options.choice.bitrate}K`];
+  const formatArgs = audioFormatArgs(options.choice);
+  const embedThumbnail = options.choice.format !== "wav";
   await run(
     tools.ytDlp,
     [
@@ -92,9 +91,7 @@ export async function downloadAudio(options: {
       "-x",
       ...formatArgs,
       "--embed-metadata",
-      "--embed-thumbnail",
-      "--convert-thumbnails",
-      "jpg",
+      ...(embedThumbnail ? ["--embed-thumbnail", "--convert-thumbnails", "jpg"] : []),
       "-o",
       outputTemplate,
       options.parsed.canonicalUrl,
@@ -196,12 +193,22 @@ async function fetchOembed(parsed: ParsedYoutubeUrl): Promise<VideoInfo | null> 
   }
 }
 
+function audioFormatArgs(choice: AudioChoice): string[] {
+  if (choice.format === "flac") return ["--audio-format", "flac"];
+  if (choice.format === "wav") return ["--audio-format", "wav"];
+  return ["--audio-format", "mp3", "--audio-quality", `${choice.bitrate}K`];
+}
+
 function conversionMessage(choice: AudioChoice): string {
-  return choice.format === "flac" ? "Conversione in FLAC..." : `Conversione in MP3 ${choice.bitrate} kbps...`;
+  if (choice.format === "flac") return "Conversione in FLAC...";
+  if (choice.format === "wav") return "Conversione in WAV...";
+  return `Conversione in MP3 ${choice.bitrate} kbps...`;
 }
 
 function conversionFailedMessage(format: AudioChoice["format"]): string {
-  return format === "flac" ? "Conversione FLAC non riuscita. Riprova." : "Conversione MP3 non riuscita. Riprova.";
+  if (format === "flac") return "Conversione FLAC non riuscita. Riprova.";
+  if (format === "wav") return "Conversione WAV non riuscita. Riprova.";
+  return "Conversione MP3 non riuscita. Riprova.";
 }
 
 function progressMessage(chunk: string, choice: AudioChoice): string | null {

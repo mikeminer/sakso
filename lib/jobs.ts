@@ -34,7 +34,7 @@ export async function convertAudio(url: unknown, formatValue: unknown, bitrateVa
   const parsed = typeof url === "string" ? parseYoutubeUrl(url) : null;
   if (!parsed) throw new AppError("Incolla un link YouTube valido.", 400);
   const choice = parseAudioChoice(formatValue, bitrateValue);
-  if (!choice) throw new AppError("Scegli FLAC, MP3 320 kbps oppure MP3 256 kbps.", 400);
+  if (!choice) throw new AppError("Scegli WAV, FLAC, MP3 320 kbps oppure MP3 256 kbps.", 400);
 
   const workDir = path.join(jobsRoot(), randomBytes(16).toString("hex"));
   try {

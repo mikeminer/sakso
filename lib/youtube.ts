@@ -86,12 +86,14 @@ export function formatDuration(totalSeconds: number | null | undefined): string 
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-export type AudioFormat = "mp3" | "flac";
+export type AudioFormat = "mp3" | "flac" | "wav";
+
+export const MAX_BATCH_LINKS = 50;
 
 export function sanitizeFilename(title: string, format: AudioFormat = "mp3"): string {
   const cleaned = title
     .normalize("NFKC")
-    .replace(/\.(mp3|flac)$/i, "")
+    .replace(/\.(mp3|flac|wav)$/i, "")
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -121,10 +123,12 @@ export function parseBitrate(value: unknown): Bitrate | null {
 
 export type AudioChoice =
   | { format: "mp3"; bitrate: Bitrate }
-  | { format: "flac"; bitrate: null };
+  | { format: "flac"; bitrate: null }
+  | { format: "wav"; bitrate: null };
 
 export function parseAudioChoice(formatValue: unknown, bitrateValue: unknown): AudioChoice | null {
   if (formatValue === "flac") return { format: "flac", bitrate: null };
+  if (formatValue === "wav") return { format: "wav", bitrate: null };
   if (formatValue != null && formatValue !== "mp3") return null;
   const bitrate = parseBitrate(bitrateValue);
   if (!bitrate) return null;
@@ -132,5 +136,50 @@ export function parseAudioChoice(formatValue: unknown, bitrateValue: unknown): A
 }
 
 export function audioContentType(format: AudioFormat): string {
-  return format === "flac" ? "audio/flac" : "audio/mpeg";
+  if (format === "flac") return "audio/flac";
+  if (format === "wav") return "audio/wav";
+  return "audio/mpeg";
+}
+
+export type ParsedBatchLine =
+  | { kind: "ok"; lineNumber: number; raw: string; parsed: ParsedYoutubeUrl }
+  | { kind: "invalid"; lineNumber: number; raw: string };
+
+export type ParsedYoutubeBatch = {
+  items: ParsedYoutubeUrl[];
+  invalid: { lineNumber: number; raw: string }[];
+  duplicatesRemoved: number;
+  overLimit: boolean;
+};
+
+export function parseYoutubeBatch(input: string, maxLinks = MAX_BATCH_LINKS): ParsedYoutubeBatch {
+  const lines = input.split(/\r?\n/);
+  const items: ParsedYoutubeUrl[] = [];
+  const invalid: { lineNumber: number; raw: string }[] = [];
+  const seen = new Set<string>();
+  let duplicatesRemoved = 0;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = lines[index] ?? "";
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const parsed = parseYoutubeUrl(trimmed);
+    if (!parsed) {
+      invalid.push({ lineNumber: index + 1, raw: trimmed });
+      continue;
+    }
+    if (seen.has(parsed.videoId)) {
+      duplicatesRemoved += 1;
+      continue;
+    }
+    seen.add(parsed.videoId);
+    items.push(parsed);
+  }
+
+  return {
+    items: items.slice(0, maxLinks),
+    invalid,
+    duplicatesRemoved,
+    overLimit: items.length > maxLinks,
+  };
 }
