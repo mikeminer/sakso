@@ -15,15 +15,39 @@ Licenza: ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.
 
 ## Avvio come server senza Docker (one-liner)
 
-Copia e incolla un solo comando: clona `mikeminer/sakso` (o aggiorna la cartella se è già presente), scarica gli strumenti audio in `.runtime` e avvia Sakso come server locale su `http://localhost:7890`. Non serve Docker e non serve un installer.
+Copia e incolla un solo comando: se mancano, installa Git e Node.js 22, poi clona `mikeminer/sakso` (o aggiorna la cartella se è già presente), scarica gli strumenti audio in `.runtime` e avvia Sakso come server locale su `http://localhost:7890`. Non serve Docker. Il comando è autonomo: non scarica script da questo repository prima che Git sia disponibile.
 
-Requisiti:
+Il repository è privato. Al clone Git può chiedere l'autenticazione GitHub. Su Windows, Git Credential Manager apre il browser. Su macOS e Linux esegui `gh auth login` prima del clone, oppure inserisci un token personale quando Git chiede username e password.
 
-- Git
-- Node.js 22 o successivo
-- Autenticazione GitHub, perché il repository è privato
+Su Windows serve `winget` (App Installer). L'installazione di Git e Node.js 22 può chiedere i privilegi di amministratore. Su Linux il comando usa `apt`, `dnf`, `yum`, `pacman` o `zypper` e `sudo` se non sei root. Su macOS, se Homebrew è presente installa `git` e `node@22`; se manca, prova a installare Homebrew in modo non interattivo. Se Git non è ancora disponibile, avvia `xcode-select --install` e va rieseguito il one-liner al termine. Se Node.js 22 manca ancora, scarica l'ultimo `.pkg` da `https://nodejs.org/dist/latest-v22.x/` e lo installa con `sudo installer`.
 
-Al primo avvio lo script installa le dipendenze npm, scarica `yt-dlp`, `ffmpeg`, `ffprobe` e Deno per il sistema in uso, compila l'app e la avvia. I download successivi saltano gli strumenti già presenti.
+Al primo avvio lo script installa le dipendenze npm, scarica `yt-dlp`, `ffmpeg`, `ffprobe` e Deno per il sistema in uso, compila l'app e la avvia. I download successivi saltano gli strumenti già presenti. `start-server.cmd`, `start-server.ps1` e `start-server.sh` installano Git e Node.js 22 se mancano, così un nuovo avvio funziona anche dopo un riavvio del terminale.
+
+**Windows (`cmd.exe`)**
+
+```cmd
+where git >nul 2>&1 || winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements --silent & where node >nul 2>&1 && node -e "process.exit(+process.versions.node.split('.')[0]>=22?0:1)" || winget install -e --id OpenJS.NodeJS.22 --accept-source-agreements --accept-package-agreements --silent & set "PATH=%PATH%;%ProgramFiles%\Git\cmd;%ProgramFiles%\nodejs;%ProgramFiles(x86)%\Git\cmd;%LocalAppData%\Programs\Git\cmd;%LocalAppData%\Microsoft\WinGet\Links" & (if exist sakso (cd /d sakso && git pull) else (git clone https://github.com/mikeminer/sakso.git && cd /d sakso)) && call start-server.cmd
+```
+
+**Windows (PowerShell)**
+
+```powershell
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements --silent }; if (-not (Get-Command node -ErrorAction SilentlyContinue) -or ([int](node -p "process.versions.node.split('.')[0]") -lt 22)) { winget install -e --id OpenJS.NodeJS.22 --accept-source-agreements --accept-package-agreements --silent }; $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User") + ";$env:ProgramFiles\Git\cmd;$env:ProgramFiles\nodejs;${env:ProgramFiles(x86)}\Git\cmd;$env:LocalAppData\Programs\Git\cmd;$env:LocalAppData\Microsoft\WinGet\Links"; if (Test-Path sakso) { Set-Location sakso; git pull } else { git clone https://github.com/mikeminer/sakso.git; Set-Location sakso }; powershell -ExecutionPolicy Bypass -File .\start-server.ps1
+```
+
+**macOS (`zsh`/`bash`)**
+
+```bash
+/bin/bash -c 'set -e; have(){ command -v "$1" >/dev/null 2>&1; }; root(){ if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }; nodeok(){ have node && [ "$(node -p "process.versions.node.split(\".\")[0]")" -ge 22 ]; }; export PATH="/usr/local/bin:/opt/homebrew/bin:/opt/homebrew/opt/node@22/bin:/usr/local/opt/node@22/bin:$PATH"; if [ -x /opt/homebrew/bin/brew ]; then eval "$(/opt/homebrew/bin/brew shellenv)"; elif [ -x /usr/local/bin/brew ]; then eval "$(/usr/local/bin/brew shellenv)"; fi; if ! have git || ! nodeok; then if ! have brew; then echo "Homebrew non trovato. Provo a installarlo..."; NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || true; if [ -x /opt/homebrew/bin/brew ]; then eval "$(/opt/homebrew/bin/brew shellenv)"; elif [ -x /usr/local/bin/brew ]; then eval "$(/usr/local/bin/brew shellenv)"; fi; fi; if have brew; then if ! have git; then brew install git; fi; if ! nodeok; then brew install node@22; export PATH="$(brew --prefix node@22)/bin:$PATH"; hash -r; fi; fi; fi; if ! have git; then echo "Git non è ancora disponibile. Completa l installazione nella finestra di macOS, poi riesegui questo comando."; echo "Per autenticarti su GitHub: gh auth login, oppure usa un token personale quando Git chiede username e password."; xcode-select --install || true; exit 1; fi; if ! nodeok; then pkg=$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | awk "/ node-v22[.][0-9.]*[.]pkg$/ { print \$2; exit }"); test -n "$pkg"; curl -fsSL "https://nodejs.org/dist/latest-v22.x/$pkg" -o "/tmp/sakso-$pkg"; root installer -pkg "/tmp/sakso-$pkg" -target /; export PATH="/usr/local/bin:$PATH"; hash -r; fi; have git; nodeok; if [ -d sakso ]; then cd sakso && git pull; else git clone https://github.com/mikeminer/sakso.git && cd sakso; fi; chmod +x start-server.sh; ./start-server.sh'
+```
+
+**Linux (`bash`)**
+
+```bash
+/bin/bash -c 'set -e; have(){ command -v "$1" >/dev/null 2>&1; }; root(){ if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }; rootE(){ if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo -E "$@"; fi; }; nodeok(){ have node && [ "$(node -p "process.versions.node.split(\".\")[0]")" -ge 22 ]; }; export PATH="/usr/local/bin:$PATH"; if ! have git || ! nodeok; then if have apt-get; then root apt-get update; root env DEBIAN_FRONTEND=noninteractive apt-get install -y git curl ca-certificates gnupg; if ! nodeok; then curl -fsSL https://deb.nodesource.com/setup_22.x | rootE bash -; root env DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs; fi; elif have dnf; then root dnf install -y git curl ca-certificates; if ! nodeok; then root dnf install -y nodejs npm || true; hash -r; if ! nodeok; then curl -fsSL https://rpm.nodesource.com/setup_22.x | root bash -; root dnf install -y nodejs; fi; fi; elif have yum; then root yum install -y git curl ca-certificates; if ! nodeok; then root yum install -y nodejs npm || true; hash -r; if ! nodeok; then curl -fsSL https://rpm.nodesource.com/setup_22.x | root bash -; root yum install -y nodejs; fi; fi; elif have pacman; then root pacman -Sy --noconfirm git curl ca-certificates nodejs npm; elif have zypper; then root zypper --non-interactive install git curl ca-certificates; if ! nodeok; then root zypper --non-interactive install nodejs npm || true; hash -r; if ! nodeok; then curl -fsSL https://rpm.nodesource.com/setup_22.x | root bash -; root zypper --non-interactive install nodejs; fi; fi; else echo "Non trovo apt, dnf, yum, pacman o zypper. Installa Git e Node.js 22, poi riesegui." >&2; exit 1; fi; fi; hash -r; have git; nodeok; if [ -d sakso ]; then cd sakso && git pull; else git clone https://github.com/mikeminer/sakso.git && cd sakso; fi; chmod +x start-server.sh; ./start-server.sh'
+```
+
+Se hai già Git e Node.js 22:
 
 **Windows (`cmd.exe`)**
 
