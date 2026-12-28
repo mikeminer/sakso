@@ -69,6 +69,42 @@ function appendLog(chunk) {
   }
 }
 
+function runtimeToolNames() {
+  return process.platform === "win32"
+    ? ["yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "deno.exe"]
+    : ["yt-dlp", "ffmpeg", "ffprobe", "deno"];
+}
+
+function inspectRuntime(runtimeDir) {
+  const expected = runtimeToolNames();
+  appendLog(`[${new Date().toISOString()}] runtime dir: ${runtimeDir}\n`);
+  if (!fs.existsSync(runtimeDir)) {
+    appendLog(`[${new Date().toISOString()}] runtime dir missing\n`);
+    return;
+  }
+  let listed = [];
+  try {
+    listed = fs.readdirSync(runtimeDir);
+  } catch (error) {
+    appendLog(`[${new Date().toISOString()}] runtime dir unreadable: ${error instanceof Error ? error.message : String(error)}\n`);
+    return;
+  }
+  appendLog(`[${new Date().toISOString()}] runtime files: ${listed.join(", ") || "(empty)"}\n`);
+  for (const name of expected) {
+    const full = path.join(runtimeDir, name);
+    if (!fs.existsSync(full)) {
+      appendLog(`[${new Date().toISOString()}] missing tool: ${full}\n`);
+      continue;
+    }
+    try {
+      const stat = fs.statSync(full);
+      appendLog(`[${new Date().toISOString()}] found tool: ${full} (${stat.size} bytes)\n`);
+    } catch (error) {
+      appendLog(`[${new Date().toISOString()}] unreadable tool: ${full} (${error instanceof Error ? error.message : String(error)})\n`);
+    }
+  }
+}
+
 function ensureServerApp() {
   const root = resourcesRoot();
   const archive = path.join(root, "sakso-server.tar");
@@ -85,8 +121,9 @@ function ensureServerApp() {
   if (!fs.existsSync(archive)) throw new Error("missing-server");
   fs.rmSync(appDir, { recursive: true, force: true });
   fs.mkdirSync(appDir, { recursive: true });
-  const extracted = spawnSync("tar", ["-xf", archive, "-C", appDir], { windowsHide: true });
+  const extracted = spawnSync("tar", ["-xf", archive, "-C", appDir], { windowsHide: true, encoding: "utf8" });
   if (extracted.status !== 0 || !fs.existsSync(path.join(appDir, "server.js"))) {
+    appendLog(`[${new Date().toISOString()}] extract failed status=${extracted.status} stderr=${extracted.stderr || ""} error=${extracted.error || ""}\n`);
     throw new Error("extract-failed");
   }
   fs.writeFileSync(marker, `${version}\n`);
@@ -102,7 +139,10 @@ async function startServer() {
     throw new Error("missing-server");
   }
 
+  inspectRuntime(runtimeDir);
+
   const port = await freePort();
+  const logFile = path.join(app.getPath("userData"), "sakso.log");
   serverProcess = spawn(process.execPath, [serverJs], {
     cwd: appDir,
     env: {
@@ -114,6 +154,8 @@ async function startServer() {
       YT_MP3_RUNTIME_DIR: runtimeDir,
       YT_MP3_PREFER_BUNDLED: "1",
       SAKSO_DESKTOP: "1",
+      SAKSO_USER_DATA: app.getPath("userData"),
+      SAKSO_LOG_FILE: logFile,
     },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,

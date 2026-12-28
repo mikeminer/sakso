@@ -43,6 +43,12 @@ export function italianError(error: unknown): { message: string; status: number 
     lower.includes("download failed") ||
     lower.includes("runtime javascript")
   ) {
+    if (process.env.SAKSO_DESKTOP === "1") {
+      return {
+        message: `Gli strumenti audio non sono disponibili. ${text} I dettagli sono in sakso.log.`,
+        status: 503,
+      };
+    }
     return { message: "Gli strumenti audio non sono disponibili sul server. Riprova tra poco.", status: 503 };
   }
 
