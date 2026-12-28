@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
+import { appendFileSync, createWriteStream, mkdirSync } from "node:fs";
 import { access, chmod, mkdir, rename, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -14,10 +14,26 @@ export type RuntimeTools = {
   jsRuntimeArg: string;
 };
 
+export function desktopLog(message: string): void {
+  const line = `[${new Date().toISOString()}] ${message}\n`;
+  const logFile = process.env.SAKSO_LOG_FILE?.trim();
+  if (logFile) {
+    try {
+      mkdirSync(path.dirname(logFile), { recursive: true });
+      appendFileSync(logFile, line);
+    } catch {
+      // Diagnostics must never break a download.
+    }
+  }
+  if (process.env.SAKSO_DESKTOP === "1") {
+    console.error(line.trimEnd());
+  }
+}
+
 function runtimeCandidates(): string[] {
   return [
     process.env.YT_MP3_RUNTIME_DIR,
-    path.join(process.cwd(), ".runtime"),
+    path.join(/* turbopackIgnore: true */ process.cwd(), ".runtime"),
     path.join(os.tmpdir(), "yt-mp3-runtime"),
   ].filter((value): value is string => Boolean(value));
 }
@@ -29,12 +45,11 @@ async function resolveRuntimeDir(): Promise<string> {
   for (const dir of runtimeCandidates()) {
     if (await canWrite(dir)) return dir;
   }
-  throw new Error("yt-dlp runtime directory is not writable");
+  throw new Error(`yt-dlp runtime directory is not writable (checked: ${runtimeCandidates().join(", ") || "none"})`);
 }
 
 async function hasBundledTools(dir: string): Promise<boolean> {
-  return (await isExecutable(path.join(dir, binaryName("yt-dlp"))))
-    || (await isExecutable(path.join(dir, binaryName("ffmpeg"))));
+  return Boolean(await findBinaryInDir(dir, "yt-dlp") || await findBinaryInDir(dir, "ffmpeg"));
 }
 
 async function canWrite(dir: string): Promise<boolean> {
@@ -60,7 +75,14 @@ export async function ensureRuntime(): Promise<RuntimeTools> {
   if (!pending) {
     pending = resolveRuntime().then((tools) => {
       cached = tools;
+      desktopLog(
+        `runtime ready yt-dlp=${tools.ytDlp} ffmpeg=${tools.ffmpeg} ffprobe=${tools.ffprobe} js=${tools.jsRuntimeArg} dir=${RUNTIME_DIR}`,
+      );
       return tools;
+    }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      desktopLog(`runtime failed: ${message}; candidates=${runtimeCandidates().join(" | ")}`);
+      throw error;
     }).finally(() => {
       pending = null;
     });
@@ -78,13 +100,15 @@ async function resolveRuntime(): Promise<RuntimeTools> {
   process.env.PATH = `${extraPath}${path.delimiter}${process.env.PATH || ""}`;
   RUNTIME_DIR = await resolveRuntimeDir();
   await mkdir(RUNTIME_DIR, { recursive: true });
+  desktopLog(`resolving tools platform=${process.platform} sep=${path.sep} runtimeDir=${RUNTIME_DIR} preferBundled=${preferBundledTools()}`);
 
   const ffmpeg = await findOrInstall("ffmpeg", process.env.FFMPEG_PATH, installFfmpeg);
-  const ffprobe = (await findExecutable(process.env.FFPROBE_PATH || "ffprobe"))
+  const ffprobe = (process.env.FFPROBE_PATH ? await resolveCommandPath(process.env.FFPROBE_PATH) : null)
     || (await findInRuntimeDirs("ffprobe"))
-    || path.join(path.dirname(ffmpeg), process.platform === "win32" ? "ffprobe.exe" : "ffprobe");
-  if (!(await isExecutable(ffprobe))) {
-    throw new Error("ffprobe non è installato");
+    || (await findBinaryInDir(path.dirname(ffmpeg), "ffprobe"))
+    || (!preferBundledTools() ? await findExecutable("ffprobe") : null);
+  if (!ffprobe) {
+    throw new Error(`ffprobe non è installato (cercato in ${path.dirname(ffmpeg)} e ${runtimeCandidates().join(", ")})`);
   }
 
   const yt = await findYtDlp();
@@ -103,13 +127,22 @@ function preferBundledTools(): boolean {
   return process.env.YT_MP3_PREFER_BUNDLED === "1";
 }
 
+function isLinuxHost(): boolean {
+  // Next/Turbopack can inline process.platform from the build machine. A Windows
+  // desktop server cross-built on Linux would then look like Linux, so also
+  // require POSIX paths before attempting Linux-only tool downloads.
+  return process.platform === "linux" && path.sep === "/";
+}
+
 async function findYtDlp(): Promise<{ command: string; prefixArgs: string[] }> {
   const fromEnv = process.env.YTDLP_PATH;
-  if (fromEnv && (await isExecutable(fromEnv))) {
-    return { command: fromEnv, prefixArgs: [] };
+  if (fromEnv) {
+    const resolved = await resolveCommandPath(fromEnv);
+    if (resolved) return { command: resolved, prefixArgs: [] };
   }
 
-  const localBinary = (await findInRuntimeDirs("yt-dlp")) || path.join(/* turbopackIgnore: true */ RUNTIME_DIR, binaryName("yt-dlp"));
+  const localBinary = (await findInRuntimeDirs("yt-dlp"))
+    || path.join(/* turbopackIgnore: true */ RUNTIME_DIR, preferredBinaryName("yt-dlp"));
   if (await isExecutable(localBinary)) {
     return { command: localBinary, prefixArgs: [] };
   }
@@ -126,8 +159,8 @@ async function findYtDlp(): Promise<{ command: string; prefixArgs: string[] }> {
     }
   }
 
-  if (preferBundledTools() || process.platform !== "linux") {
-    throw new Error("yt-dlp non è installato");
+  if (preferBundledTools() || !isLinuxHost()) {
+    throw new Error(`yt-dlp non è installato (cercato: ${describeSearch("yt-dlp")})`);
   }
 
   const asset = process.arch === "arm64" ? "yt-dlp_linux_aarch64" : "yt-dlp_linux";
@@ -140,8 +173,8 @@ async function findYtDlp(): Promise<{ command: string; prefixArgs: string[] }> {
 }
 
 async function installFfmpeg(): Promise<string> {
-  if (preferBundledTools() || process.platform !== "linux") {
-    throw new Error("ffmpeg non è installato");
+  if (preferBundledTools() || !isLinuxHost()) {
+    throw new Error(`ffmpeg non è installato (cercato: ${describeSearch("ffmpeg")})`);
   }
   const arch = process.arch === "arm64" ? "arm64" : "amd64";
   const archive = path.join(/* turbopackIgnore: true */ RUNTIME_DIR, `ffmpeg-${arch}.tar.xz`);
@@ -168,16 +201,17 @@ async function installFfmpeg(): Promise<string> {
 }
 
 async function findJsRuntime(): Promise<string> {
-  const localDeno = (await findInRuntimeDirs("deno")) || path.join(/* turbopackIgnore: true */ RUNTIME_DIR, binaryName("deno"));
+  const localDeno = (await findInRuntimeDirs("deno"))
+    || path.join(/* turbopackIgnore: true */ RUNTIME_DIR, preferredBinaryName("deno"));
   if (await isExecutable(localDeno)) return `deno:${localDeno}`;
 
   if (!preferBundledTools()) {
     const deno = (await findExecutable(process.env.DENO_PATH || "deno"))
-      || (await findExecutable(path.join(os.homedir(), ".deno", "bin", binaryName("deno"))));
+      || (await findExecutable(path.join(os.homedir(), ".deno", "bin", preferredBinaryName("deno"))));
     if (deno) return `deno:${deno}`;
   }
 
-  if (!preferBundledTools() && process.platform === "linux") {
+  if (!preferBundledTools() && isLinuxHost()) {
     try {
       await installDeno(localDeno);
       return `deno:${localDeno}`;
@@ -189,7 +223,11 @@ async function findJsRuntime(): Promise<string> {
   const node = await findExecutable(process.env.NODE_PATH_FOR_YTDLP || "node");
   if (node) return `node:${node}`;
 
-  throw new Error("Nessun runtime JavaScript disponibile per YouTube");
+  if (process.env.ELECTRON_RUN_AS_NODE === "1" && process.execPath) {
+    return `node:${process.execPath}`;
+  }
+
+  throw new Error(`Nessun runtime JavaScript disponibile per YouTube (cercato: ${describeSearch("deno")})`);
 }
 
 async function installDeno(target: string): Promise<void> {
@@ -215,8 +253,12 @@ async function findOrInstall(
   envPath: string | undefined,
   install: () => Promise<string>,
 ): Promise<string> {
-  if (envPath && (await isExecutable(envPath))) return envPath;
-  const local = (await findInRuntimeDirs(name)) || path.join(/* turbopackIgnore: true */ RUNTIME_DIR, binaryName(name));
+  if (envPath) {
+    const resolved = await resolveCommandPath(envPath);
+    if (resolved) return resolved;
+  }
+  const local = (await findInRuntimeDirs(name))
+    || path.join(/* turbopackIgnore: true */ RUNTIME_DIR, preferredBinaryName(name));
   if (await isExecutable(local)) return local;
   if (!preferBundledTools()) {
     const onPath = await findExecutable(name);
@@ -227,26 +269,45 @@ async function findOrInstall(
 
 async function findExecutable(command: string): Promise<string | null> {
   if (!command) return null;
-  if (command.includes(path.sep)) {
-    return (await isExecutable(command)) ? command : null;
+  if (isExplicitPath(command)) {
+    return resolveCommandPath(command);
   }
   const paths = (process.env.PATH || "").split(path.delimiter);
-  const extensions = process.platform === "win32" ? [".exe", ".cmd", ""] : [""];
   for (const dir of paths) {
-    for (const ext of extensions) {
-      const candidate = path.join(dir, command + ext);
-      if (await isExecutable(candidate)) return candidate;
-    }
+    if (!dir) continue;
+    const found = await findBinaryInDir(dir, command);
+    if (found) return found;
   }
   return null;
 }
 
 async function findInRuntimeDirs(name: string): Promise<string | null> {
   for (const dir of runtimeCandidates()) {
-    const candidate = path.join(/* turbopackIgnore: true */ dir, binaryName(name));
+    const found = await findBinaryInDir(dir, name);
+    if (found) return found;
+  }
+  return null;
+}
+
+async function findBinaryInDir(dir: string, name: string): Promise<string | null> {
+  for (const fileName of binaryCandidates(name)) {
+    const candidate = path.join(/* turbopackIgnore: true */ dir, fileName);
     if (await isExecutable(candidate)) return candidate;
   }
   return null;
+}
+
+async function resolveCommandPath(command: string): Promise<string | null> {
+  if (await isExecutable(command)) return command;
+  if (!command.toLowerCase().endsWith(".exe")) {
+    const withExe = `${command}.exe`;
+    if (await isExecutable(withExe)) return withExe;
+  }
+  return null;
+}
+
+function isExplicitPath(command: string): boolean {
+  return command.includes("/") || command.includes("\\") || command.includes(path.sep);
 }
 
 async function isExecutable(file: string): Promise<boolean> {
@@ -293,8 +354,27 @@ async function findFile(root: string, filename: string): Promise<string | null> 
   return null;
 }
 
-function binaryName(name: string): string {
-  return process.platform === "win32" ? `${name}.exe` : name;
+export function binaryCandidates(name: string): string[] {
+  const trimmed = name.trim();
+  if (!trimmed) return [];
+  const lower = trimmed.toLowerCase();
+  if (lower.endsWith(".exe") || lower.endsWith(".cmd") || lower.endsWith(".bat")) {
+    return [trimmed];
+  }
+  // Always probe Windows and POSIX names. Desktop packages ship yt-dlp.exe /
+  // ffmpeg.exe, and a Linux-hosted Next build must still find those files.
+  return [`${trimmed}.exe`, `${trimmed}.cmd`, trimmed];
+}
+
+function preferredBinaryName(name: string): string {
+  return binaryCandidates(name)[0] === `${name}.exe` && (process.platform === "win32" || path.sep === "\\")
+    ? `${name}.exe`
+    : name;
+}
+
+function describeSearch(name: string): string {
+  const files = binaryCandidates(name).join("|");
+  return runtimeCandidates().map((dir) => path.join(dir, `{${files}}`)).join(", ");
 }
 
 export function run(
@@ -306,6 +386,7 @@ export function run(
     const child = spawn(command, args, {
       cwd: options.cwd,
       shell: false,
+      windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
@@ -334,12 +415,17 @@ export function run(
     });
     child.on("error", (error) => {
       if (timer) clearTimeout(timer);
+      desktopLog(`spawn failed command=${command} error=${error instanceof Error ? error.message : String(error)}`);
       reject(error);
     });
     child.on("close", (code) => {
       if (timer) clearTimeout(timer);
       if (code === 0) resolve({ stdout, stderr });
-      else reject(new Error(stderr.trim() || stdout.trim() || `exit ${code}`));
+      else {
+        const detail = stderr.trim() || stdout.trim() || `exit ${code}`;
+        desktopLog(`command failed command=${command} ${detail}`);
+        reject(new Error(detail));
+      }
     });
   });
 }

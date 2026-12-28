@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+const version = pkg.version;
 const args = parseArgs(process.argv.slice(2));
 
 const targets = args.all
@@ -47,6 +49,7 @@ async function packageTarget(platform, arch, buildNext) {
     arch,
     ...(buildNext ? [] : ["--skip-next"]),
   ]);
+  await assertRuntimeTools(platform);
 
   if (platform === "darwin" && process.platform !== "darwin") {
     await packageMacFromLinux(arch);
@@ -76,7 +79,7 @@ async function packageMacFromLinux(arch) {
   await cp(path.join(root, "desktop", "preload.cjs"), path.join(stage, "preload.cjs"));
   await writeFile(
     path.join(stage, "package.json"),
-    `${JSON.stringify({ name: "sakso", productName: "Sakso", version: "1.0.0", main: "main.cjs" }, null, 2)}\n`,
+    `${JSON.stringify({ name: "sakso", productName: "Sakso", version, main: "main.cjs" }, null, 2)}\n`,
   );
 
   run("npx", [
@@ -92,7 +95,7 @@ async function packageMacFromLinux(arch) {
     `--icon=${path.join(root, "desktop", "icons", "icon.icns")}`,
     "--app-bundle-id=it.industriecibernetiche.sakso",
     "--app-category-type=public.app-category.music",
-    "--app-version=1.0.0",
+    `--app-version=${version}`,
     `--extra-resource=${path.join(root, "desktop", "dist", "sakso-server.tar")}`,
     `--extra-resource=${path.join(root, "desktop", "dist", "runtime")}`,
     `--extra-resource=${path.join(root, "desktop", "icons")}`,
@@ -101,7 +104,7 @@ async function packageMacFromLinux(arch) {
   const appBundle = await findApp(outDir);
   if (!appBundle) throw new Error(`Bundle macOS ${arch} non trovato`);
 
-  const zipName = `Sakso-1.0.0-macos-${arch}.zip`;
+  const zipName = `Sakso-${version}-macos-${arch}.zip`;
   const zipPath = path.join(root, "desktop", "out", zipName);
   await rm(zipPath, { force: true });
   run("zip", ["-r", "-y", zipPath, path.basename(appBundle)], { cwd: path.dirname(appBundle) });
@@ -119,6 +122,19 @@ async function findApp(dir) {
     }
   }
   return null;
+}
+
+async function assertRuntimeTools(platform) {
+  const runtimeDir = path.join(root, "desktop", "dist", "runtime");
+  const exe = platform === "win32" ? ".exe" : "";
+  const required = [`yt-dlp${exe}`, `ffmpeg${exe}`, `ffprobe${exe}`, `deno${exe}`];
+  for (const name of required) {
+    const full = path.join(runtimeDir, name);
+    const info = await stat(full);
+    if (!info.isFile() || info.size < 1000) {
+      throw new Error(`Strumento desktop mancante o incompleto: ${full}`);
+    }
+  }
 }
 
 function run(command, commandArgs, options = {}) {

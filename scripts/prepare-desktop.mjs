@@ -120,6 +120,13 @@ async function stageRuntime(targetPlatform, targetArch) {
       "",
     ].join("\n"),
   );
+
+  for (const name of [ytName, ffmpegName, probeName, denoName]) {
+    const info = await stat(path.join(runtimeDir, name));
+    if (!info.isFile() || info.size < 1000) {
+      throw new Error(`Binario runtime non valido: ${name}`);
+    }
+  }
 }
 
 async function downloadYtDlp(targetPlatform, targetArch, destination) {

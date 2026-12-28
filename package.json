@@ -1,7 +1,7 @@
 {
   "name": "sakso",
   "productName": "Sakso",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Sakso scarica l'audio di uno o più link YouTube in WAV, FLAC lossless oppure in MP3 a 320 o 256 kbps.",
   "author": "ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>",

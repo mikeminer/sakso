@@ -1,5 +1,5 @@
 import { jsonResponse } from "@/lib/api-response";
-import { ensureRuntime, run } from "@/lib/runtime";
+import { desktopLog, ensureRuntime, run } from "@/lib/runtime";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,13 @@ export async function GET() {
       ffmpeg: ffmpeg.stdout.split("\n")[0],
       jsRuntime: tools.jsRuntimeArg.split(":")[0],
     });
-  } catch {
-    return jsonResponse({ ok: false, error: "Strumenti audio non disponibili." }, 503);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    desktopLog(`health check failed: ${detail}`);
+    return jsonResponse({
+      ok: false,
+      error: "Strumenti audio non disponibili.",
+      ...(process.env.SAKSO_DESKTOP === "1" ? { detail } : {}),
+    }, 503);
   }
 }
