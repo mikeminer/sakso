@@ -15,7 +15,7 @@ const mono = IBM_Plex_Mono({
 });
 
 const description =
-  "Sakso trasforma un link YouTube in audio: anteprima del video e download in FLAC lossless, MP3 320 kbps o MP3 256 kbps.";
+  "Sakso trasforma uno o più link YouTube in audio: WAV non compresso, FLAC lossless, MP3 320 kbps o MP3 256 kbps.";
 
 export const metadata: Metadata = {
   title: "Sakso",

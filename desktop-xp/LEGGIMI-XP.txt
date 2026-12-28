@@ -10,12 +10,13 @@ Requisiti
 Come si usa
 1. Estrai tutto lo zip in una cartella (non avviare SaksoXP.exe da dentro lo zip).
 2. Apri SaksoXP.exe.
-3. Incolla un link YouTube (watch, youtu.be, Shorts o YouTube Music).
-4. Scegli FLAC lossless, MP3 320 kbps oppure MP3 256 kbps.
+3. Incolla uno o più link YouTube, uno per riga (watch, youtu.be, Shorts o YouTube Music).
+4. Scegli WAV non compresso, FLAC lossless, MP3 320 kbps oppure MP3 256 kbps.
 5. Controlla la cartella di destinazione (di default è il Desktop) e premi Scarica.
 
 I file audio vengono salvati nella cartella scelta, con il titolo del video.
-Durante il download puoi premere Annulla. A fine lavoro, Apri cartella mostra i file.
+I link vengono scaricati uno dopo l'altro. Le righe vuote vengono ignorate, i duplicati saltati e le righe non valide segnalate senza fermare gli altri link. Massimo 50 link per volta.
+Durante il download puoi premere Annulla. A fine lavoro compare il riepilogo "X completati, Y errori" e Apri cartella mostra i file.
 
 Nella cartella bin\ ci sono yt-dlp, QuickJS e ffmpeg già pronti per Windows XP.
 Non spostarli e non rinominarli.

@@ -28,12 +28,15 @@
 #define IDC_CANCEL 1009
 #define IDC_OPEN 1010
 #define IDC_LOG 1011
+#define IDC_WAV 1012
 
 #define WM_APP_LOG (WM_APP + 1)
 #define WM_APP_DONE (WM_APP + 2)
 
 #define WIN_W 560
-#define WIN_H 640
+#define WIN_H 740
+#define MAX_BATCH_LINKS 50
+#define MAX_URL_TEXT 16384
 
 static const COLORREF kBg = RGB(243, 239, 230);
 static const COLORREF kSurface = RGB(250, 247, 241);
@@ -60,12 +63,16 @@ static HANDLE g_job = NULL;
 static HANDLE g_process = NULL;
 static HANDLE g_thread = NULL;
 static CRITICAL_SECTION g_cs;
+static volatile LONG g_abortBatch = 0;
 
 struct DownloadJob {
-    wchar_t url[1024];
+    wchar_t urls[MAX_BATCH_LINKS][128];
+    int count;
+    int skipped;
     wchar_t dest[MAX_PATH];
     wchar_t format[16];
     wchar_t quality[16];
+    int useQuality;
 };
 
 static void TrimInPlace(wchar_t *s) {
@@ -210,6 +217,7 @@ static void SetBusyUi(int busy) {
     EnableWindow(GetDlgItem(g_hwnd, IDC_FLAC), busy ? FALSE : TRUE);
     EnableWindow(GetDlgItem(g_hwnd, IDC_MP3_320), busy ? FALSE : TRUE);
     EnableWindow(GetDlgItem(g_hwnd, IDC_MP3_256), busy ? FALSE : TRUE);
+    EnableWindow(GetDlgItem(g_hwnd, IDC_WAV), busy ? FALSE : TRUE);
 }
 
 static int FileExists(const wchar_t *path) {
@@ -281,11 +289,16 @@ static void PasteClipboard(void) {
     }
     const wchar_t *text = (const wchar_t *)GlobalLock(h);
     if (text) {
-        wchar_t buf[1024];
-        wcsncpy(buf, text, 1023);
-        buf[1023] = 0;
-        TrimInPlace(buf);
-        SetWindowTextW(g_url, buf);
+        size_t n = wcslen(text);
+        if (n >= MAX_URL_TEXT) n = MAX_URL_TEXT - 1;
+        wchar_t *buf = (wchar_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (n + 1) * sizeof(wchar_t));
+        if (buf) {
+            wcsncpy(buf, text, n);
+            buf[n] = 0;
+            TrimInPlace(buf);
+            SetWindowTextW(g_url, buf);
+            HeapFree(GetProcessHeap(), 0, buf);
+        }
         GlobalUnlock(h);
     }
     CloseClipboard();
@@ -306,8 +319,7 @@ static void QuoteArg(const wchar_t *in, wchar_t *out, size_t chars) {
     out[o] = 0;
 }
 
-static DWORD WINAPI DownloadThread(LPVOID param) {
-    DownloadJob *job = (DownloadJob *)param;
+static DWORD RunOneDownload(DownloadJob *job, const wchar_t *url) {
     wchar_t ytdlp[MAX_PATH];
     _snwprintf(ytdlp, MAX_PATH - 1, L"%s\\yt-dlp.exe", g_binDir);
     ytdlp[MAX_PATH - 1] = 0;
@@ -316,20 +328,32 @@ static DWORD WINAPI DownloadThread(LPVOID param) {
     _snwprintf(outtmpl, MAX_PATH + 31, L"%s\\%%(title)s.%%(ext)s", job->dest);
 
     wchar_t qUrl[1200], qOut[MAX_PATH + 64];
-    QuoteArg(job->url, qUrl, 1200);
+    QuoteArg(url, qUrl, 1200);
     QuoteArg(outtmpl, qOut, MAX_PATH + 64);
 
     wchar_t cmd[4096];
-    _snwprintf(
-        cmd,
-        4095,
-        L"\"%s\" --no-playlist --newline --no-color --js-runtimes quickjs:bin\\qjs.exe --ffmpeg-location bin -x --audio-format %s --audio-quality %s -o %s %s",
-        ytdlp,
-        job->format,
-        job->quality,
-        qOut,
-        qUrl
-    );
+    if (job->useQuality) {
+        _snwprintf(
+            cmd,
+            4095,
+            L"\"%s\" --no-playlist --newline --no-color --js-runtimes quickjs:bin\\qjs.exe --ffmpeg-location bin -x --audio-format %s --audio-quality %s -o %s %s",
+            ytdlp,
+            job->format,
+            job->quality,
+            qOut,
+            qUrl
+        );
+    } else {
+        _snwprintf(
+            cmd,
+            4095,
+            L"\"%s\" --no-playlist --newline --no-color --js-runtimes quickjs:bin\\qjs.exe --ffmpeg-location bin -x --audio-format %s -o %s %s",
+            ytdlp,
+            job->format,
+            qOut,
+            qUrl
+        );
+    }
     cmd[4095] = 0;
 
     SECURITY_ATTRIBUTES sa;
@@ -340,8 +364,6 @@ static DWORD WINAPI DownloadThread(LPVOID param) {
     HANDLE rd = NULL, wr = NULL;
     if (!CreatePipe(&rd, &wr, &sa, 0)) {
         PostMessageW(g_hwnd, WM_APP_LOG, 0, (LPARAM)_wcsdup(L"Impossibile creare il canale di output.\r\n"));
-        PostMessageW(g_hwnd, WM_APP_DONE, 1, 0);
-        HeapFree(GetProcessHeap(), 0, job);
         return 1;
     }
     SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
@@ -390,8 +412,6 @@ static DWORD WINAPI DownloadThread(LPVOID param) {
     if (!created) {
         CloseHandle(rd);
         PostMessageW(g_hwnd, WM_APP_LOG, 0, (LPARAM)_wcsdup(L"Impossibile avviare yt-dlp.exe. Controlla la cartella bin.\r\n"));
-        PostMessageW(g_hwnd, WM_APP_DONE, 1, 0);
-        HeapFree(GetProcessHeap(), 0, job);
         return 1;
     }
 
@@ -489,24 +509,103 @@ static DWORD WINAPI DownloadThread(LPVOID param) {
     if (g_process == pi.hProcess) g_process = NULL;
     LeaveCriticalSection(&g_cs);
     CloseHandle(pi.hProcess);
-
-    PostMessageW(g_hwnd, WM_APP_DONE, (WPARAM)code, 0);
-    HeapFree(GetProcessHeap(), 0, job);
     return code;
+}
+
+static DWORD WINAPI DownloadThread(LPVOID param) {
+    DownloadJob *job = (DownloadJob *)param;
+    int completed = 0;
+    int errors = 0;
+
+    for (int i = 0; i < job->count; i++) {
+        if (InterlockedCompareExchange(&g_abortBatch, 0, 0) != 0) {
+            PostMessageW(g_hwnd, WM_APP_LOG, 0, (LPARAM)_wcsdup(L"Coda interrotta.\r\n"));
+            break;
+        }
+        wchar_t header[256];
+        _snwprintf(header, 255, L"\r\nLink %d di %d: %s\r\n", i + 1, job->count, job->urls[i]);
+        header[255] = 0;
+        PostMessageW(g_hwnd, WM_APP_LOG, 0, (LPARAM)_wcsdup(header));
+
+        DWORD code = RunOneDownload(job, job->urls[i]);
+        if (InterlockedCompareExchange(&g_abortBatch, 0, 0) != 0) {
+            errors += 1;
+            PostMessageW(g_hwnd, WM_APP_LOG, 0, (LPARAM)_wcsdup(L"Download interrotto.\r\n"));
+            break;
+        }
+        if (code == 0) {
+            completed += 1;
+            PostMessageW(g_hwnd, WM_APP_LOG, 0, (LPARAM)_wcsdup(L"Completato.\r\n"));
+        } else {
+            errors += 1;
+            PostMessageW(g_hwnd, WM_APP_LOG, 0, (LPARAM)_wcsdup(L"Errore su questo link.\r\n"));
+        }
+    }
+
+    wchar_t summary[128];
+    _snwprintf(summary, 127, L"\r\n%d completati, %d errori\r\n", completed, errors);
+    summary[127] = 0;
+    PostMessageW(g_hwnd, WM_APP_LOG, 0, (LPARAM)_wcsdup(summary));
+    PostMessageW(g_hwnd, WM_APP_DONE, (WPARAM)(errors ? 1 : 0), 0);
+    HeapFree(GetProcessHeap(), 0, job);
+    return errors ? 1 : 0;
+}
+
+static int UrlAlreadyQueued(DownloadJob *job, const wchar_t *canonical) {
+    for (int i = 0; i < job->count; i++) {
+        if (wcscmp(job->urls[i], canonical) == 0) return 1;
+    }
+    return 0;
+}
+
+static int CollectBatch(DownloadJob *job, const wchar_t *text) {
+    int uniqueValid = 0;
+    const wchar_t *p = text;
+    int lineNo = 1;
+    while (*p) {
+        wchar_t line[1024];
+        size_t n = 0;
+        while (*p && *p != L'\n' && *p != L'\r' && n + 1 < 1024) line[n++] = *p++;
+        line[n] = 0;
+        if (*p == L'\r') p++;
+        if (*p == L'\n') p++;
+        TrimInPlace(line);
+        if (line[0]) {
+            wchar_t canonical[128];
+            if (!ParseYoutubeUrl(line, canonical, 128)) {
+                wchar_t msg[1200];
+                _snwprintf(msg, 1199, L"Riga %d non valida, la salto: %s\r\n", lineNo, line);
+                msg[1199] = 0;
+                AppendLogUtf16(msg);
+                job->skipped += 1;
+            } else if (UrlAlreadyQueued(job, canonical)) {
+                AppendLogUtf16(L"Link duplicato ignorato.\r\n");
+            } else {
+                uniqueValid += 1;
+                if (job->count < MAX_BATCH_LINKS) {
+                    wcsncpy(job->urls[job->count], canonical, 127);
+                    job->urls[job->count][127] = 0;
+                    job->count += 1;
+                }
+            }
+        }
+        lineNo += 1;
+    }
+    return uniqueValid;
 }
 
 static void StartDownload(void) {
     if (InterlockedCompareExchange(&g_busy, 1, 0) != 0) return;
 
-    wchar_t url[1024];
-    GetWindowTextW(g_url, url, 1024);
-    TrimInPlace(url);
-    wchar_t canonical[128];
-    if (!ParseYoutubeUrl(url, canonical, 128)) {
+    int textLen = GetWindowTextLengthW(g_url);
+    if (textLen < 0) textLen = 0;
+    if (textLen >= MAX_URL_TEXT) textLen = MAX_URL_TEXT - 1;
+    wchar_t *text = (wchar_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (textLen + 1) * sizeof(wchar_t));
+    if (!text) {
         InterlockedExchange(&g_busy, 0);
-        AppendLogUtf16(L"Incolla un link YouTube valido: watch, youtu.be, Shorts o YouTube Music.\r\n");
         return;
     }
+    GetWindowTextW(g_url, text, textLen + 1);
 
     wchar_t dest[MAX_PATH];
     GetWindowTextW(g_dest, dest, MAX_PATH);
@@ -514,6 +613,7 @@ static void StartDownload(void) {
     if (!dest[0]) DefaultDestination(dest, MAX_PATH);
     DWORD attr = GetFileAttributesW(dest);
     if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+        HeapFree(GetProcessHeap(), 0, text);
         InterlockedExchange(&g_busy, 0);
         AppendLogUtf16(L"La cartella di destinazione non esiste.\r\n");
         return;
@@ -524,6 +624,7 @@ static void StartDownload(void) {
     _snwprintf(qjs, MAX_PATH - 1, L"%s\\qjs.exe", g_binDir);
     _snwprintf(ffmpeg, MAX_PATH - 1, L"%s\\ffmpeg.exe", g_binDir);
     if (!FileExists(ytdlp) || !FileExists(qjs) || !FileExists(ffmpeg)) {
+        HeapFree(GetProcessHeap(), 0, text);
         InterlockedExchange(&g_busy, 0);
         AppendLogUtf16(L"Mancano i programmi in bin\\. Estrai di nuovo lo zip completo.\r\n");
         return;
@@ -531,22 +632,44 @@ static void StartDownload(void) {
 
     DownloadJob *job = (DownloadJob *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(DownloadJob));
     if (!job) {
+        HeapFree(GetProcessHeap(), 0, text);
         InterlockedExchange(&g_busy, 0);
         return;
     }
-    wcsncpy(job->url, canonical, 1023);
     wcsncpy(job->dest, dest, MAX_PATH - 1);
-    if (SendMessageW(GetDlgItem(g_hwnd, IDC_MP3_320), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+    int uniqueValid = CollectBatch(job, text);
+    HeapFree(GetProcessHeap(), 0, text);
+    if (uniqueValid > MAX_BATCH_LINKS) {
+        HeapFree(GetProcessHeap(), 0, job);
+        InterlockedExchange(&g_busy, 0);
+        AppendLogUtf16(L"Puoi scaricare al massimo 50 link per volta.\r\n");
+        return;
+    }
+    if (job->count <= 0) {
+        HeapFree(GetProcessHeap(), 0, job);
+        InterlockedExchange(&g_busy, 0);
+        AppendLogUtf16(L"Incolla un link YouTube valido: watch, youtu.be, Shorts o YouTube Music.\r\n");
+        return;
+    }
+    if (SendMessageW(GetDlgItem(g_hwnd, IDC_WAV), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+        wcscpy(job->format, L"wav");
+        wcscpy(job->quality, L"0");
+        job->useQuality = 0;
+    } else if (SendMessageW(GetDlgItem(g_hwnd, IDC_MP3_320), BM_GETCHECK, 0, 0) == BST_CHECKED) {
         wcscpy(job->format, L"mp3");
         wcscpy(job->quality, L"320K");
+        job->useQuality = 1;
     } else if (SendMessageW(GetDlgItem(g_hwnd, IDC_MP3_256), BM_GETCHECK, 0, 0) == BST_CHECKED) {
         wcscpy(job->format, L"mp3");
         wcscpy(job->quality, L"256K");
+        job->useQuality = 1;
     } else {
         wcscpy(job->format, L"flac");
         wcscpy(job->quality, L"0");
+        job->useQuality = 1;
     }
 
+    InterlockedExchange(&g_abortBatch, 0);
     SetBusyUi(1);
     AppendLogUtf16(L"\r\nAvvio download...\r\n");
 
@@ -571,6 +694,7 @@ static void StartDownload(void) {
 }
 
 static void CancelDownload(void) {
+    InterlockedExchange(&g_abortBatch, 1);
     EnterCriticalSection(&g_cs);
     if (g_job) {
         TerminateJobObject(g_job, 1);
@@ -604,46 +728,51 @@ static void LayoutCreate(HWND hwnd) {
     if (title) SendMessageW(title, WM_SETFONT, (WPARAM)g_titleFont, TRUE);
 
     MakeControl(0, L"STATIC", L"Edizione Windows XP", SS_LEFT, 22, 46, 300, 18, 0);
-    MakeControl(0, L"STATIC", L"Link YouTube", SS_LEFT, 20, 78, 200, 18, 0);
-    g_url = MakeControl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, 20, 98, 400, 26, IDC_URL);
+    MakeControl(0, L"STATIC", L"Link YouTube, uno per riga", SS_LEFT, 20, 78, 280, 18, 0);
+    g_url = MakeControl(
+        WS_EX_CLIENTEDGE, L"EDIT", L"",
+        ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL,
+        20, 98, 400, 92, IDC_URL
+    );
     MakeControl(0, L"BUTTON", L"Incolla", BS_PUSHBUTTON, 430, 97, 110, 28, IDC_PASTE);
 
-    MakeControl(0, L"BUTTON", L"FLAC (lossless)", BS_AUTORADIOBUTTON | WS_GROUP, 20, 140, 160, 22, IDC_FLAC);
-    MakeControl(0, L"BUTTON", L"MP3 320 kbps", BS_AUTORADIOBUTTON, 190, 140, 140, 22, IDC_MP3_320);
-    MakeControl(0, L"BUTTON", L"MP3 256 kbps", BS_AUTORADIOBUTTON, 340, 140, 140, 22, IDC_MP3_256);
+    MakeControl(0, L"BUTTON", L"FLAC (lossless)", BS_AUTORADIOBUTTON | WS_GROUP, 20, 204, 140, 22, IDC_FLAC);
+    MakeControl(0, L"BUTTON", L"WAV (non compresso)", BS_AUTORADIOBUTTON, 170, 204, 170, 22, IDC_WAV);
+    MakeControl(0, L"BUTTON", L"MP3 320 kbps", BS_AUTORADIOBUTTON, 350, 204, 120, 22, IDC_MP3_320);
+    MakeControl(0, L"BUTTON", L"MP3 256 kbps", BS_AUTORADIOBUTTON, 350, 228, 120, 22, IDC_MP3_256);
     SendMessageW(GetDlgItem(hwnd, IDC_FLAC), BM_SETCHECK, BST_CHECKED, 0);
 
-    MakeControl(0, L"STATIC", L"Cartella di destinazione", SS_LEFT, 20, 176, 240, 18, 0);
-    g_dest = MakeControl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, 20, 196, 400, 26, IDC_DEST);
-    MakeControl(0, L"BUTTON", L"Sfoglia...", BS_PUSHBUTTON, 430, 195, 110, 28, IDC_BROWSE);
+    MakeControl(0, L"STATIC", L"Cartella di destinazione", SS_LEFT, 20, 258, 240, 18, 0);
+    g_dest = MakeControl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, 20, 278, 400, 26, IDC_DEST);
+    MakeControl(0, L"BUTTON", L"Sfoglia...", BS_PUSHBUTTON, 430, 277, 110, 28, IDC_BROWSE);
 
-    g_download = MakeControl(0, L"BUTTON", L"Scarica", BS_DEFPUSHBUTTON, 20, 240, 160, 34, IDC_DOWNLOAD);
-    g_cancel = MakeControl(0, L"BUTTON", L"Annulla", BS_PUSHBUTTON, 190, 240, 120, 34, IDC_CANCEL);
-    MakeControl(0, L"BUTTON", L"Apri cartella", BS_PUSHBUTTON, 320, 240, 140, 34, IDC_OPEN);
+    g_download = MakeControl(0, L"BUTTON", L"Scarica", BS_DEFPUSHBUTTON, 20, 318, 160, 34, IDC_DOWNLOAD);
+    g_cancel = MakeControl(0, L"BUTTON", L"Annulla", BS_PUSHBUTTON, 190, 318, 120, 34, IDC_CANCEL);
+    MakeControl(0, L"BUTTON", L"Apri cartella", BS_PUSHBUTTON, 320, 318, 140, 34, IDC_OPEN);
     EnableWindow(g_cancel, FALSE);
 
-    MakeControl(0, L"STATIC", L"Stato", SS_LEFT, 20, 288, 120, 18, 0);
+    MakeControl(0, L"STATIC", L"Stato", SS_LEFT, 20, 364, 120, 18, 0);
     g_log = MakeControl(
         WS_EX_CLIENTEDGE, L"EDIT", L"",
         ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL,
-        20, 308, 520, 230, IDC_LOG
+        20, 384, 520, 250, IDC_LOG
     );
 
     HWND footer = MakeControl(
         0, L"STATIC",
         L"Licenza: ANIMA Industrie Cibernetiche SRLS · anima@industriecibernetiche.it",
-        SS_LEFT, 20, 550, 520, 32, 0
+        SS_LEFT, 20, 646, 520, 32, 0
     );
     if (footer) SendMessageW(footer, WM_SETFONT, (WPARAM)g_smallFont, TRUE);
 
     wchar_t desktop[MAX_PATH];
     DefaultDestination(desktop, MAX_PATH);
     SetWindowTextW(g_dest, desktop);
-    SendMessageW(g_url, EM_SETLIMITTEXT, 500, 0);
+    SendMessageW(g_url, EM_SETLIMITTEXT, MAX_URL_TEXT - 1, 0);
     SetFocus(g_url);
 
-    AppendLogUtf16(L"Pronto. Incolla un link YouTube e premi Scarica.\r\n");
-    AppendLogUtf16(L"Funziona con youtube.com, youtu.be, Shorts e music.youtube.com.\r\n");
+    AppendLogUtf16(L"Pronto. Incolla uno o più link YouTube, uno per riga, e premi Scarica.\r\n");
+    AppendLogUtf16(L"Funziona con youtube.com, youtu.be, Shorts e music.youtube.com. Massimo 50 link.\r\n");
 }
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -711,8 +840,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         LeaveCriticalSection(&g_cs);
         InterlockedExchange(&g_busy, 0);
         SetBusyUi(0);
-        if (code == 0) AppendLogUtf16(L"Download completato.\r\n");
-        else AppendLogUtf16(L"Download interrotto o non riuscito.\r\n");
+        if (code == 0) AppendLogUtf16(L"Coda completata.\r\n");
+        else AppendLogUtf16(L"Coda terminata con errori o interruzioni.\r\n");
         return 0;
     }
     case WM_CLOSE:
