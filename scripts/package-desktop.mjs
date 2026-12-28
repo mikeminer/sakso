@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -64,9 +64,41 @@ async function packageTarget(platform, arch, buildNext) {
       CSC_IDENTITY_AUTO_DISCOVERY: "false",
     },
   });
+
+  if (platform === "linux") await renameLinuxArtifacts();
+}
+
+async function appVersion() {
+  const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+  return pkg.version;
+}
+
+async function renameLinuxArtifacts() {
+  const version = await appVersion();
+  const outDir = path.join(root, "desktop", "out");
+  const renames = [
+    [`Sakso-${version}-linux-x64.AppImage`, `Sakso-${version}-linux-x86_64.AppImage`],
+    [`Sakso-${version}-linux-amd64.AppImage`, `Sakso-${version}-linux-x86_64.AppImage`],
+    [`Sakso-${version}-linux-x64.deb`, `Sakso-${version}-linux-amd64.deb`],
+    [`sakso_${version}_amd64.deb`, `Sakso-${version}-linux-amd64.deb`],
+  ];
+  for (const [fromName, toName] of renames) {
+    const from = path.join(outDir, fromName);
+    const to = path.join(outDir, toName);
+    try {
+      await stat(from);
+    } catch {
+      continue;
+    }
+    if (from !== to) {
+      await rm(to, { force: true });
+      await rename(from, to);
+    }
+  }
 }
 
 async function packageMacFromLinux(arch) {
+  const version = await appVersion();
   const stage = path.join(root, "desktop", "stage-mac");
   const outDir = path.join(root, "desktop", "out", `mac-${arch}`);
   await rm(stage, { recursive: true, force: true });
@@ -76,7 +108,7 @@ async function packageMacFromLinux(arch) {
   await cp(path.join(root, "desktop", "preload.cjs"), path.join(stage, "preload.cjs"));
   await writeFile(
     path.join(stage, "package.json"),
-    `${JSON.stringify({ name: "sakso", productName: "Sakso", version: "1.0.0", main: "main.cjs" }, null, 2)}\n`,
+    `${JSON.stringify({ name: "sakso", productName: "Sakso", version, main: "main.cjs" }, null, 2)}\n`,
   );
 
   run("npx", [
@@ -92,7 +124,7 @@ async function packageMacFromLinux(arch) {
     `--icon=${path.join(root, "desktop", "icons", "icon.icns")}`,
     "--app-bundle-id=it.industriecibernetiche.sakso",
     "--app-category-type=public.app-category.music",
-    "--app-version=1.0.0",
+    `--app-version=${version}`,
     `--extra-resource=${path.join(root, "desktop", "dist", "sakso-server.tar")}`,
     `--extra-resource=${path.join(root, "desktop", "dist", "runtime")}`,
     `--extra-resource=${path.join(root, "desktop", "icons")}`,
@@ -101,7 +133,12 @@ async function packageMacFromLinux(arch) {
   const appBundle = await findApp(outDir);
   if (!appBundle) throw new Error(`Bundle macOS ${arch} non trovato`);
 
-  const zipName = `Sakso-1.0.0-macos-${arch}.zip`;
+  const runtimeDir = path.join(appBundle, "Contents", "Resources", "runtime");
+  for (const name of ["yt-dlp", "ffmpeg", "ffprobe", "deno"]) {
+    await chmod(path.join(runtimeDir, name), 0o755);
+  }
+
+  const zipName = `Sakso-${version}-macos-${arch}.zip`;
   const zipPath = path.join(root, "desktop", "out", zipName);
   await rm(zipPath, { force: true });
   run("zip", ["-r", "-y", zipPath, path.basename(appBundle)], { cwd: path.dirname(appBundle) });

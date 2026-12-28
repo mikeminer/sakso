@@ -41,8 +41,16 @@ export function italianError(error: unknown): { message: string; status: number 
     lower.includes("ffprobe") ||
     lower.includes("yt-dlp") ||
     lower.includes("download failed") ||
-    lower.includes("runtime javascript")
+    lower.includes("runtime javascript") ||
+    lower.includes("mancante") ||
+    lower.includes("deno")
   ) {
+    if (process.env.SAKSO_DESKTOP === "1") {
+      return {
+        message: `Strumenti audio non disponibili: ${text}`,
+        status: 503,
+      };
+    }
     return { message: "Gli strumenti audio non sono disponibili sul server. Riprova tra poco.", status: 503 };
   }
 

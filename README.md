@@ -140,12 +140,12 @@ npm start
 
 ## App Desktop
 
-Le Release GitHub `v1.0.0` contengono le app portabili:
+Le Release GitHub `v1.1.0` contengono le app portabili:
 
-- Windows: `Sakso-1.0.0-windows-x64.exe`
-- macOS Apple Silicon: `Sakso-1.0.0-macos-arm64.zip`
-- macOS Intel: `Sakso-1.0.0-macos-x64.zip`
-- Ubuntu: `Sakso-1.0.0-linux-x86_64.AppImage` e `Sakso-1.0.0-linux-amd64.deb`
+- Windows: `Sakso-1.1.0-windows-x64.exe`
+- macOS Apple Silicon: `Sakso-1.1.0-macos-arm64.zip`
+- macOS Intel: `Sakso-1.1.0-macos-x64.zip`
+- Ubuntu: `Sakso-1.1.0-linux-x86_64.AppImage` e `Sakso-1.1.0-linux-amd64.deb`
 
 L'app desktop usa la stessa interfaccia della versione web, quindi supporta WAV e i download multipli. Con più link scegli una cartella e i file vengono salvati uno dopo l'altro.
 
@@ -153,7 +153,7 @@ L'app desktop usa la stessa interfaccia della versione web, quindi supporta WAV 
 
 Windows XP non può eseguire Electron, Node.js o Deno. L'edizione XP è un programma Win32 nativo, `SaksoXP.exe`, distribuito come zip portatile:
 
-- `Sakso-1.0.0-windows-xp-x86.zip`
+- `Sakso-1.1.0-windows-xp-x86.zip`
 
 Lo zip contiene `SaksoXP.exe`, `LEGGIMI-XP.txt` e la cartella `bin\` con `yt-dlp.exe` per Windows XP, QuickJS 32-bit (`qjs.exe`), `ffmpeg.exe` per XP e le DLL necessarie.
 
@@ -171,7 +171,9 @@ Le app desktop includono già Node, `yt-dlp`, `ffmpeg`, `ffprobe` e Deno.
 
 - Windows: apri l'eseguibile portable. Al primo avvio SmartScreen può mostrare un avviso perché il file non è firmato: scegli **Ulteriori informazioni** e poi **Esegui comunque**.
 - macOS: estrai lo zip e apri `Sakso.app`. Al primo avvio Gatekeeper può bloccare l'app perché non è firmata: fai clic destro sull'icona, scegli **Apri**, poi conferma. Se macOS dice che l'app è danneggiata, esegui `xattr -dr com.apple.quarantine Sakso.app`.
-- Ubuntu: `chmod +x Sakso-1.0.0-linux-x86_64.AppImage` e avvialo, oppure installa il pacchetto `.deb`.
+- Ubuntu: `chmod +x Sakso-1.1.0-linux-x86_64.AppImage` e avvialo, oppure installa il pacchetto `.deb`.
+
+Se il download segnala che gli strumenti audio non sono disponibili, controlla `sakso-tools.log` nella cartella dati utente di Sakso: il file indica quale programma manca e quali percorsi sono stati verificati.
 
 Per compilare da sorgente servono Node.js 22 e, su Linux, anche `zip`, `unzip` e `tar`.
 

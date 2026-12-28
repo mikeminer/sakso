@@ -6,9 +6,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 XP_DIR="$ROOT/desktop-xp"
 CACHE="$XP_DIR/cache"
 OUT="$XP_DIR/out"
-STAGE="$OUT/Sakso-1.0.0-windows-xp-x86"
-ZIP_NAME="Sakso-1.0.0-windows-xp-x86.zip"
-STORE_DIR="${SAKSO_XP_STORE:-/cursor/stores/bot/sakso-xp}"
+VERSION="$(python3 -c "import json; print(json.load(open('$ROOT/package.json'))['version'])")"
+STAGE="$OUT/Sakso-${VERSION}-windows-xp-x86"
+ZIP_NAME="Sakso-${VERSION}-windows-xp-x86.zip"
+STORE_DIR="${SAKSO_XP_STORE:-/cursor/stores/bot/sakso-1.1.0}"
 
 CXX="${CXX:-i686-w64-mingw32-g++}"
 WINDRES="${WINDRES:-i686-w64-mingw32-windres}"
@@ -146,7 +147,7 @@ echo "== Packaging =="
 rm -f "$OUT/$ZIP_NAME" "$ROOT/$ZIP_NAME" "$OUT/SHA256SUMS-xp" "$ROOT/SHA256SUMS-xp"
 (
   cd "$OUT"
-  zip -qr "$ZIP_NAME" "Sakso-1.0.0-windows-xp-x86"
+  zip -qr "$ZIP_NAME" "Sakso-${VERSION}-windows-xp-x86"
   sha256sum "$ZIP_NAME" > SHA256SUMS-xp
 )
 cp -f "$OUT/$ZIP_NAME" "$ROOT/$ZIP_NAME"

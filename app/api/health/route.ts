@@ -1,5 +1,5 @@
 import { jsonResponse } from "@/lib/api-response";
-import { ensureRuntime, run } from "@/lib/runtime";
+import { ensureRuntime, run, writeToolsLog } from "@/lib/runtime";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,8 +14,23 @@ export async function GET() {
       ytDlp: yt.stdout.trim().split("\n")[0],
       ffmpeg: ffmpeg.stdout.split("\n")[0],
       jsRuntime: tools.jsRuntimeArg.split(":")[0],
+      paths: {
+        ytDlp: tools.ytDlp,
+        ffmpeg: tools.ffmpeg,
+        ffprobe: tools.ffprobe,
+        jsRuntime: tools.jsRuntimeArg,
+        runtimeDir: process.env.YT_MP3_RUNTIME_DIR || null,
+      },
     });
-  } catch {
-    return jsonResponse({ ok: false, error: "Strumenti audio non disponibili." }, 503);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await writeToolsLog(`health failed: ${message}`);
+    return jsonResponse({
+      ok: false,
+      error: process.env.SAKSO_DESKTOP === "1"
+        ? `Strumenti audio non disponibili: ${message}`
+        : "Strumenti audio non disponibili.",
+      detail: message,
+    }, 503);
   }
 }
