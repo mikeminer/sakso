@@ -24,6 +24,7 @@ export async function GET() {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    console.error(`[sakso] health check failed: ${message}`);
     await writeToolsLog(`health failed: ${message}`);
     return jsonResponse({
       ok: false,

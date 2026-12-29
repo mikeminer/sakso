@@ -22,12 +22,14 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     YT_MP3_RUNTIME_DIR=/opt/sakso/runtime \
     YT_MP3_PREFER_BUNDLED=1 \
+    SAKSO_TOOL_TMPDIR=/opt/sakso/tmp \
     PATH="/opt/sakso/runtime:${PATH}"
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg unzip \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /opt/sakso/runtime \
+    && mkdir -p /opt/sakso/runtime /opt/sakso/tmp \
+    && chmod 1777 /opt/sakso/tmp \
     && case "$TARGETARCH" in \
          arm64) YTDLP_ASSET="yt-dlp_linux_aarch64"; DENO_ASSET="deno-aarch64-unknown-linux-gnu.zip" ;; \
          *) YTDLP_ASSET="yt-dlp_linux"; DENO_ASSET="deno-x86_64-unknown-linux-gnu.zip" ;; \

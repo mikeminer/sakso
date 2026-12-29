@@ -12,11 +12,12 @@ services:
       HOST: "0.0.0.0"
       YT_MP3_RUNTIME_DIR: /opt/sakso/runtime
       YT_MP3_PREFER_BUNDLED: "1"
+      SAKSO_TOOL_TMPDIR: /opt/sakso/tmp
       YTDLP_PROXY: "${YTDLP_PROXY:-}"
       YTDLP_COOKIES_FILE: "${YTDLP_COOKIES_FILE:-}"
     mem_limit: 2g
     tmpfs:
-      - /tmp:size=1g,mode=1777
+      - /tmp:exec,size=1g,mode=1777
     logging:
       driver: json-file
       options:

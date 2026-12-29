@@ -4,7 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { italianError } from "../lib/errors.ts";
-import { candidateBinaryNames, ensureRuntime, resetRuntimeCache, ToolMissingError } from "../lib/runtime.ts";
+import {
+  candidateBinaryNames,
+  ensureRuntime,
+  isToolExecFailure,
+  resetRuntimeCache,
+  resolveToolTmpDir,
+  run,
+  ToolExecError,
+  ToolMissingError,
+  toolNameFromCommand,
+} from "../lib/runtime.ts";
 
 test("candidate binary names always include the Windows executable", () => {
   assert.deepEqual(candidateBinaryNames("yt-dlp"), ["yt-dlp.exe", "yt-dlp"]);
@@ -69,6 +79,8 @@ test("missing desktop tools report the checked paths", async () => {
   delete process.env.FFPROBE_PATH;
   delete process.env.DENO_PATH;
   resetRuntimeCache();
+  const previousCwd = process.cwd();
+  process.chdir(dir);
 
   try {
     await assert.rejects(() => ensureRuntime(), (error: unknown) => {
@@ -82,8 +94,45 @@ test("missing desktop tools report the checked paths", async () => {
       return true;
     });
   } finally {
+    process.chdir(previousCwd);
     restoreEnv(previous);
     resetRuntimeCache();
+  }
+});
+
+test("tool execution failures name the tool in Italian", () => {
+  const libraryError = new Error("yt-dlp: error while loading shared libraries: libz.so.1: failed to map segment from shared object");
+  const mapped = italianError(libraryError);
+  assert.equal(mapped.status, 503);
+  assert.equal(mapped.message, "yt-dlp non può essere eseguito sul server.");
+
+  const spawnError = italianError(new ToolExecError("ffmpeg", "spawn ffmpeg EACCES"));
+  assert.equal(spawnError.status, 503);
+  assert.equal(spawnError.message, "ffmpeg non può essere eseguito sul server.");
+
+  const denied = italianError(new Error("ffmpeg: Permission denied"));
+  assert.equal(denied.message, "ffmpeg non può essere eseguito sul server.");
+});
+
+test("detects tool names and execution failure text", () => {
+  assert.equal(toolNameFromCommand("/opt/sakso/runtime/yt-dlp"), "yt-dlp");
+  assert.equal(toolNameFromCommand("ffmpeg.exe"), "ffmpeg");
+  assert.equal(isToolExecFailure("failed to map segment from shared object"), true);
+  assert.equal(isToolExecFailure("Permission denied"), true);
+  assert.equal(isToolExecFailure("Video unavailable"), false);
+});
+
+test("yt-dlp child processes can use an exec-capable temp dir", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "sakso-tool-tmp-"));
+  const previous = process.env.SAKSO_TOOL_TMPDIR;
+  process.env.SAKSO_TOOL_TMPDIR = dir;
+  try {
+    assert.equal(resolveToolTmpDir(), dir);
+    const result = await run(process.execPath, ["-e", "process.stdout.write(process.env.TMPDIR || '')"]);
+    assert.equal(result.stdout, dir);
+  } finally {
+    if (previous === undefined) delete process.env.SAKSO_TOOL_TMPDIR;
+    else process.env.SAKSO_TOOL_TMPDIR = previous;
   }
 });
 
