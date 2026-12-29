@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { constants, createWriteStream } from "node:fs";
+import { constants, createWriteStream, mkdirSync, readFileSync } from "node:fs";
 import { access, appendFile, chmod, mkdir, rename, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -25,6 +25,39 @@ export class ToolMissingError extends Error {
     this.tool = tool;
     this.checked = unique;
   }
+}
+
+export class ToolExecError extends Error {
+  tool: string;
+  detail: string;
+
+  constructor(tool: string, detail: string) {
+    super(`${tool} non eseguibile: ${detail}`);
+    this.name = "ToolExecError";
+    this.tool = tool;
+    this.detail = detail;
+  }
+}
+
+export function toolNameFromCommand(command: string): string {
+  const base = path.basename(command).toLowerCase().replace(/\.exe$/i, "");
+  if (base.includes("yt-dlp") || base.includes("yt_dlp") || base === "python" || base === "python3") return "yt-dlp";
+  if (base === "ffmpeg") return "ffmpeg";
+  if (base === "ffprobe") return "ffprobe";
+  if (base === "deno") return "deno";
+  return base || "strumento audio";
+}
+
+export function isToolExecFailure(text: string): boolean {
+  const lower = text.toLowerCase();
+  return (
+    lower.includes("error while loading shared libraries")
+    || lower.includes("failed to map segment")
+    || lower.includes("permission denied")
+    || lower.includes("eacces")
+    || lower.includes("enoexec")
+    || /\bspawn\b/.test(lower)
+  );
 }
 
 function runtimeCandidates(): string[] {
@@ -404,6 +437,83 @@ export async function writeToolsLog(line: string): Promise<void> {
   }
 }
 
+export function resolveToolTmpDir(): string | null {
+  const configured = process.env.SAKSO_TOOL_TMPDIR?.trim();
+  if (configured && isExecCapableDir(configured)) return configured;
+
+  const fallback = path.join(
+    process.env.YT_MP3_RUNTIME_DIR?.trim() || path.join(process.cwd(), ".runtime"),
+    "tmp",
+  );
+  if ((isNoexecDir(os.tmpdir()) || (configured && isNoexecDir(configured))) && isExecCapableDir(fallback)) {
+    return fallback;
+  }
+  return null;
+}
+
+function isExecCapableDir(dir: string): boolean {
+  return ensureWritableDir(dir) && !isNoexecDir(dir);
+}
+
+function ensureWritableDir(dir: string): boolean {
+  try {
+    mkdirSync(dir, { recursive: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isNoexecDir(dir: string): boolean {
+  if (process.platform !== "linux") return false;
+  try {
+    const resolved = path.resolve(dir);
+    const mounts = readFileSync("/proc/mounts", "utf8").split("\n");
+    let bestMount = "";
+    let bestOptions = "";
+    for (const line of mounts) {
+      const parts = line.split(" ");
+      const mountPoint = parts[1];
+      const options = parts[3];
+      if (!mountPoint || !options) continue;
+      const decoded = mountPoint.replace(/\\040/g, " ");
+      if (resolved === decoded || resolved.startsWith(decoded.endsWith("/") ? decoded : `${decoded}/`) || decoded === "/") {
+        if (decoded.length >= bestMount.length) {
+          bestMount = decoded;
+          bestOptions = options;
+        }
+      }
+    }
+    return bestOptions.split(",").includes("noexec");
+  } catch {
+    return false;
+  }
+}
+
+function childEnv(command: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: `${path.dirname(command)}${path.delimiter}${process.env.PATH || ""}`,
+  };
+  const toolTmp = resolveToolTmpDir();
+  if (toolTmp) {
+    env.TMPDIR = toolTmp;
+    env.TEMP = toolTmp;
+    env.TMP = toolTmp;
+  }
+  return env;
+}
+
+function rejectToolFailure(command: string, detail: string, reject: (error: Error) => void): void {
+  const tool = toolNameFromCommand(command);
+  if (isToolExecFailure(detail) || detail.toLowerCase().includes("eacces") || detail.toLowerCase().includes("enoent")) {
+    console.error(`[sakso] ${tool} failed to execute: ${detail}`);
+    reject(new ToolExecError(tool, detail));
+    return;
+  }
+  reject(new Error(detail));
+}
+
 export function run(
   command: string,
   args: string[],
@@ -415,10 +525,7 @@ export function run(
       shell: false,
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
-      env: {
-        ...process.env,
-        PATH: `${path.dirname(command)}${path.delimiter}${process.env.PATH || ""}`,
-      },
+      env: childEnv(command),
     });
 
     let stdout = "";
@@ -442,12 +549,13 @@ export function run(
     });
     child.on("error", (error) => {
       if (timer) clearTimeout(timer);
-      reject(error);
+      const detail = error instanceof Error ? error.message : String(error);
+      rejectToolFailure(command, detail, reject);
     });
     child.on("close", (code) => {
       if (timer) clearTimeout(timer);
       if (code === 0) resolve({ stdout, stderr });
-      else reject(new Error(stderr.trim() || stdout.trim() || `exit ${code}`));
+      else rejectToolFailure(command, stderr.trim() || stdout.trim() || `exit ${code}`, reject);
     });
   });
 }

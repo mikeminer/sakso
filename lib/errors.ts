@@ -7,6 +7,39 @@ export class AppError extends Error {
   }
 }
 
+function namedAudioTool(text: string): string {
+  const lower = text.toLowerCase();
+  if (lower.includes("ffprobe")) return "ffprobe";
+  if (lower.includes("ffmpeg")) return "ffmpeg";
+  if (lower.includes("yt-dlp") || lower.includes("yt_dlp")) return "yt-dlp";
+  if (lower.includes("deno")) return "deno";
+  return "strumento audio";
+}
+
+function isToolExecFailure(text: string): boolean {
+  const lower = text.toLowerCase();
+  return (
+    lower.includes("error while loading shared libraries")
+    || lower.includes("failed to map segment")
+    || lower.includes("permission denied")
+    || lower.includes("eacces")
+    || lower.includes("enoexec")
+    || /\bspawn\b/.test(lower)
+    || lower.includes("non eseguibile:")
+  );
+}
+
+function toolExecErrorTool(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null;
+  const candidate = error as { name?: unknown; tool?: unknown };
+  if (candidate.name !== "ToolExecError") return null;
+  return typeof candidate.tool === "string" && candidate.tool.trim() ? candidate.tool.trim() : "strumento audio";
+}
+
+function toolExecMessage(tool: string): string {
+  return `${tool} non può essere eseguito sul server.`;
+}
+
 export function italianError(error: unknown): { message: string; status: number } {
   if (error instanceof AppError) {
     return { message: error.message, status: error.status };
@@ -15,8 +48,19 @@ export function italianError(error: unknown): { message: string; status: number 
     return { message: "Incolla un link YouTube valido.", status: 400 };
   }
 
+  const execTool = toolExecErrorTool(error);
+  if (execTool) {
+    return { message: toolExecMessage(execTool), status: 503 };
+  }
+
   const text = error instanceof Error ? error.message : String(error);
   const lower = text.toLowerCase();
+
+  if (isToolExecFailure(text)) {
+    const tool = namedAudioTool(text);
+    console.error(`[sakso] ${tool} failed to execute: ${text}`);
+    return { message: toolExecMessage(tool), status: 503 };
+  }
 
   if (lower.includes("confirm you're not a bot") || lower.includes("confirm you’re not a bot") || lower.includes("too many requests") || lower.includes("http error 429")) {
     return {

@@ -185,6 +185,8 @@ server {
 
 Compose monta `/tmp` in memoria, con limite di 1 GB, e limita il container a 2 GB di RAM. Un FLAC o un WAV lungo resta in `/tmp` durante la conversione: se serve più spazio, aumenta `tmpfs` e `mem_limit` in `docker-compose.yml`.
 
+Se le conversioni falliscono con un errore sugli strumenti audio, controlla che `/tmp` nel container sia montato con `exec`. Il binario standalone di `yt-dlp` estrae le librerie in una cartella temporanea e, con `noexec`, non riesce ad avviarsi. Compose usa `/tmp:exec,size=1g,mode=1777`. L'immagine imposta anche `SAKSO_TOOL_TMPDIR=/opt/sakso/tmp`, così `yt-dlp` può estrarsi anche se `/tmp` è `noexec`.
+
 ### Aggiornare yt-dlp
 
 `yt-dlp` viene scaricato durante la build. Per aggiornarlo ricostruisci l'immagine:
