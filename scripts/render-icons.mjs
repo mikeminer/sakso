@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
 import path from "node:path";

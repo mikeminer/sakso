@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 export function SaksoMark({ size = 40 }: { size?: number }) {
   return (
     <svg

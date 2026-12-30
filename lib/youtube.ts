@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 const ALLOWED_HOSTS = new Set([

@@ -23,4 +23,6 @@ Non spostarli e non rinominarli.
 
 Usa Sakso solo per contenuti che puoi scaricare.
 
-Licenza: ANIMA Industrie Cibernetiche SRLS · anima@industriecibernetiche.it
+Licenza: GNU Affero General Public License v3 (AGPL-3.0-only)
+Copyright (C) 2026 ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>
+Codice sorgente: https://github.com/mikeminer/sakso

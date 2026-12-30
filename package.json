@@ -5,6 +5,7 @@
   "private": true,
   "description": "Sakso scarica l'audio di uno o più link YouTube in WAV, FLAC lossless oppure in MP3 a 320 o 256 kbps.",
   "author": "ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>",
+  "license": "AGPL-3.0-only",
   "homepage": "https://sakso.apps.grok.bot",
   "desktopName": "sakso.desktop",
   "main": "desktop/main.cjs",

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { jsonResponse } from "@/lib/api-response";
 import { italianError, AppError } from "@/lib/errors";
 import { allowRequest, clientKey } from "@/lib/rate-limit";

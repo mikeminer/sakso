@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build the portable Sakso Windows XP SP3 32-bit package.
 set -euo pipefail
 
@@ -132,6 +133,9 @@ fi
 cp -f "$FFMPEG_EXE" "$STAGE/bin/ffmpeg.exe"
 
 cp -f "$XP_DIR/LEGGIMI-XP.txt" "$STAGE/LEGGIMI-XP.txt"
+cp -f "$ROOT/LICENSE" "$STAGE/LICENSE"
+cp -f "$ROOT/COPYRIGHT" "$STAGE/COPYRIGHT"
+cp -f "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/THIRD_PARTY_NOTICES.md"
 
 echo "== Patching PE versions above 5.01 =="
 python3 "$XP_DIR/patch-xp-pe.py" "$STAGE"

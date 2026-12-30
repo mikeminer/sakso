@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 const windows = new Map<string, number[]>();
 
 export function allowRequest(key: string, limit: number, windowMs: number): boolean {

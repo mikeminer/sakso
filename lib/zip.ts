@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 const CRC_TABLE = makeCrcTable();
 
 function makeCrcTable(): Uint32Array {

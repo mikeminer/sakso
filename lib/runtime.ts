@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { spawn } from "node:child_process";
 import { constants, createWriteStream, mkdirSync, readFileSync } from "node:fs";
 import { access, appendFile, chmod, mkdir, rename, rm, stat } from "node:fs/promises";

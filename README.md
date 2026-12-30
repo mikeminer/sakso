@@ -11,7 +11,7 @@ Puoi incollare più link, uno per riga. Le righe vuote vengono ignorate, i dupli
 
 Il file include titolo e artista quando YouTube li fornisce, e la copertina quando è possibile incorporarla. Il WAV riceve i metadati disponibili; la copertina non viene incorporata in quel formato.
 
-Licenza: ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.
+Licenza: GNU AGPL v3 (SPDX: `AGPL-3.0-only`). Copyright (C) 2026 ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.
 
 ## Avvio come server senza Docker (one-liner)
 
@@ -288,4 +288,12 @@ Usa Sakso solo per contenuti che puoi scaricare.
 
 ## Licenza
 
-Copyright ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>.
+Sakso è software libero rilasciato con licenza **GNU Affero General Public License v3** (`AGPL-3.0-only`).
+
+Copyright (C) 2026 ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>
+
+Questo programma è software libero: puoi ridistribuirlo e/o modificarlo secondo i termini della GNU Affero General Public License, versione 3, pubblicata dalla Free Software Foundation.
+
+Il testo completo è nel file [`LICENSE`](LICENSE). Il titolare del copyright è indicato anche in [`COPYRIGHT`](COPYRIGHT). Gli strumenti di terze parti inclusi o scaricati a runtime (yt-dlp, FFmpeg, Deno, QuickJS e il fork yt-dlp per Windows XP) restano soggetti alle rispettive licenze, riassunte in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+Chi offre Sakso come servizio di rete deve mettere a disposizione degli utenti il codice sorgente corrispondente della propria versione, come richiesto dall'articolo 13 della AGPL. L'URL del codice sorgente mostrato nell'interfaccia si imposta con `SAKSO_SOURCE_URL` (valore predefinito: `https://github.com/mikeminer/sakso`).

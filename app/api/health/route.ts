@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { jsonResponse } from "@/lib/api-response";
 import { ensureRuntime, run, writeToolsLog } from "@/lib/runtime";
 
