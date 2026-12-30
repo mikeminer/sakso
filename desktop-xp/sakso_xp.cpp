@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 #define WINVER 0x0501
 #define _WIN32_WINNT 0x0501
 #define _WIN32_IE 0x0600
@@ -774,7 +775,7 @@ static void LayoutCreate(HWND hwnd) {
 
     HWND footer = MakeControl(
         0, L"STATIC",
-        L"Licenza: ANIMA Industrie Cibernetiche SRLS · anima@industriecibernetiche.it",
+        L"© 2026 ANIMA Industrie Cibernetiche SRLS · anima@industriecibernetiche.it · Licenza AGPL-3.0",
         SS_LEFT, 20, 646, 520, 32, 0
     );
     if (footer) SendMessageW(footer, WM_SETFONT, (WPARAM)g_smallFont, TRUE);

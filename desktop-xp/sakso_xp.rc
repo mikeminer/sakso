@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 #include <winuser.h>
 
 #ifndef CREATEPROCESS_MANIFEST_RESOURCE_ID
@@ -24,7 +25,7 @@ BEGIN
       VALUE "FileDescription", "Sakso — Edizione Windows XP"
       VALUE "FileVersion", "1.1.0"
       VALUE "InternalName", "SaksoXP"
-      VALUE "LegalCopyright", "Copyright (c) 2026 ANIMA Industrie Cibernetiche SRLS"
+      VALUE "LegalCopyright", "Copyright (c) 2026 ANIMA Industrie Cibernetiche SRLS. AGPL-3.0-only"
       VALUE "OriginalFilename", "SaksoXP.exe"
       VALUE "ProductName", "Sakso"
       VALUE "ProductVersion", "1.1.0"

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
 """Verify that every PE binary in a Sakso XP package is 32-bit Windows XP compatible."""
 
 from __future__ import annotations

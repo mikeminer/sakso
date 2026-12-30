@@ -1,6 +1,6 @@
 appId: it.industriecibernetiche.sakso
 productName: Sakso
-copyright: Copyright © 2026 ANIMA Industrie Cibernetiche SRLS
+copyright: Copyright © 2026 ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>
 asar: true
 npmRebuild: false
 electronVersion: 45.8.2
@@ -11,6 +11,9 @@ files:
   - desktop/main.cjs
   - desktop/preload.cjs
   - package.json
+  - LICENSE
+  - COPYRIGHT
+  - THIRD_PARTY_NOTICES.md
   - "!node_modules/**/*"
   - "!desktop/dist/**/*"
   - "!desktop/out/**/*"
@@ -35,6 +38,9 @@ linux:
   syncDesktopName: true
   synopsis: Audio da YouTube in WAV, FLAC e MP3
   description: Sakso scarica l'audio di uno o più link YouTube in WAV, FLAC lossless oppure in MP3 a 320 o 256 kbps.
+  maintainer: ANIMA Industrie Cibernetiche SRLS <anima@industriecibernetiche.it>
+appImage:
+  license: LICENSE
 win:
   target:
     - portable

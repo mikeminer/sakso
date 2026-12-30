@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 const { app, BrowserWindow, dialog, ipcMain, session } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");

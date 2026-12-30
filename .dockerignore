@@ -19,6 +19,5 @@ desktop/out
 desktop/stage-mac
 coverage
 README.md
-LICENSE
 docker-compose.yml
 Dockerfile

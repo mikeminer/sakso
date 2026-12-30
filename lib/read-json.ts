@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 export async function readJsonResponse<T>(response: Response): Promise<T> {
   const text = await response.text();
   const contentType = response.headers.get("content-type") || "";

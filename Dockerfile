@@ -46,7 +46,7 @@ RUN apt-get update \
     && /opt/sakso/runtime/yt-dlp --version \
     && /opt/sakso/runtime/deno --version
 
-COPY --from=builder /app/package.json /app/package-lock.json /app/next.config.ts ./
+COPY --from=builder /app/package.json /app/package-lock.json /app/next.config.ts /app/LICENSE /app/COPYRIGHT /app/THIRD_PARTY_NOTICES.md ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
