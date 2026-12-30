@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { cookies } from "next/headers";
 import "./globals.css";
+import { SESSION_COOKIE, authEnabled, readSessionCookie } from "@/lib/smartpass/core";
 
 const sans = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -39,10 +41,34 @@ export const viewport: Viewport = {
   themeColor: "#f3efe6",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  let label = "";
+  if (authEnabled()) {
+    const jar = await cookies();
+    const session = readSessionCookie(jar.get(SESSION_COOKIE)?.value);
+    if (session) label = session.name || session.email || "SmartPass";
+  }
   return (
     <html lang="it" className={`${sans.variable} ${mono.variable}`}>
-      <body>{children}</body>
+      <body>
+        {label ? (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 12,
+              alignItems: "center",
+              padding: "8px 16px",
+              fontSize: 13,
+              fontFamily: "var(--font-sans), system-ui, sans-serif",
+            }}
+          >
+            <span>Accesso SmartPass: {label}</span>
+            <a href="/auth/logout">Esci</a>
+          </div>
+        ) : null}
+        {children}
+      </body>
     </html>
   );
 }

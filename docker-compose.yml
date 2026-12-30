@@ -1,7 +1,7 @@
-﻿services:
+services:
   sakso:
     build: .
-    image: sakso:1.0.1
+    image: sakso:1.2.0
     container_name: sakso
     restart: unless-stopped
     ports:
@@ -10,7 +10,14 @@
       - no-new-privileges:true
     cap_drop:
       - ALL
+    env_file:
+      - path: .env
+        required: false
     environment:
+      SAKSO_PUBLIC_URL: "https://sakso.industriecibernetiche.it"
+      SMARTPASS_ISSUER: "https://api.industriecibernetiche.it/auth/v1"
+      SMARTPASS_API_URL: "https://api.industriecibernetiche.it"
+      SMARTPASS_PUBLIC_URL: "https://smartpass.industriecibernetiche.it"
       NODE_ENV: production
       PORT: "${PORT:-7890}"
       HOST: "0.0.0.0"
