@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+﻿# syntax=docker/dockerfile:1
 
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
@@ -54,7 +54,9 @@ COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/lib ./lib
 COPY --from=builder /app/app ./app
 
-RUN npm prune --omit=dev && npm cache clean --force
+RUN npm prune --omit=dev && npm cache clean --force && chown -R node:node /app /opt/sakso/tmp
+
+USER node
 
 EXPOSE 7890
 
@@ -62,3 +64,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=25s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 7890) + '/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["npm", "start"]
+
