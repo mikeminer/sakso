@@ -1,11 +1,15 @@
-services:
+﻿services:
   sakso:
     build: .
-    image: sakso:web
+    image: sakso:1.0.1
     container_name: sakso
     restart: unless-stopped
     ports:
-      - "${PORT:-7890}:${PORT:-7890}"
+      - "127.0.0.1:${PORT:-7890}:${PORT:-7890}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       NODE_ENV: production
       PORT: "${PORT:-7890}"
@@ -18,7 +22,7 @@ services:
       SAKSO_SOURCE_URL: "${SAKSO_SOURCE_URL:-https://github.com/mikeminer/sakso}"
     mem_limit: 2g
     tmpfs:
-      - /tmp:exec,size=1g,mode=1777
+      - /tmp:noexec,nosuid,nodev,size=1g,mode=1777
     logging:
       driver: json-file
       options:
