@@ -8,7 +8,7 @@ import {
   MAX_BATCH_LINKS,
   parseYoutubeBatch,
   parseYoutubeUrl,
-  type AudioFormat,
+  type AudioChoiceFormat,
 } from "@/lib/youtube";
 import { buildZipStore, uniqueZipNames } from "@/lib/zip";
 
@@ -20,7 +20,7 @@ type VideoInfo = {
   thumbnail: string | null;
 };
 
-type DownloadChoice = "wav" | "flac" | 320 | 256;
+type DownloadChoice = "wav16" | "wav24" | "flac" | 320 | 256;
 
 type QueueStatus = "attesa" | "corso" | "completato" | "errore";
 
@@ -264,9 +264,9 @@ export function SaksoApp({ sourceUrl }: { sourceUrl: string }) {
       </header>
 
       <section className="panel">
-        <h1>Uno o più link. Quattro formati.</h1>
+        <h1>Uno o più link. Scegli il formato.</h1>
         <p className="lead">
-          Incolla uno o più link YouTube, uno per riga, e scarica l&apos;audio in WAV non compresso, FLAC lossless, oppure in MP3 a 320 o 256 kbps.
+          Incolla uno o più link YouTube, uno per riga, e scarica l&apos;audio in WAV 16 bit / 44,1 kHz, WAV 24 bit / 48 kHz, FLAC lossless, oppure in MP3 a 320 o 256 kbps.
         </p>
 
         <form onSubmit={onSubmit}>
@@ -302,10 +302,17 @@ export function SaksoApp({ sourceUrl }: { sourceUrl: string }) {
 
         {batch.items.length > 0 && !batch.overLimit && (
           <div className="downloads">
-            <button type="button" className="export wav" disabled={!canDownload} onClick={() => startDownload("wav")}>
-              <span>{downloading === "wav" ? "Conversione in corso..." : "Scarica WAV"}</span>
-              <span className="export-spec">WAV · NON COMPRESSO</span>
+            <button type="button" className="export wav" disabled={!canDownload} onClick={() => startDownload("wav16")}>
+              <span>{downloading === "wav16" ? "Conversione in corso..." : "Scarica WAV 16 bit 44,1 kHz"}</span>
+              <span className="export-spec">WAV · CD</span>
             </button>
+            <button type="button" className="export wav" disabled={!canDownload} onClick={() => startDownload("wav24")}>
+              <span>{downloading === "wav24" ? "Conversione in corso..." : "Scarica WAV 24 bit 48 kHz"}</span>
+              <span className="export-spec">WAV · 24 BIT</span>
+            </button>
+            <p className="note wav-hint">
+              YouTube fornisce audio compresso (Opus a 48 kHz). Il WAV 24 bit / 48 kHz evita il ricampionamento, ma non aggiunge qualità.
+            </p>
             <button type="button" className="export flac" disabled={!canDownload} onClick={() => startDownload("flac")}>
               <span>{downloading === "flac" ? "Conversione in corso..." : "Scarica FLAC"}</span>
               <span className="export-spec">FLAC · LOSSLESS</span>
@@ -424,12 +431,19 @@ export function SaksoApp({ sourceUrl }: { sourceUrl: string }) {
 }
 
 function conversionLabel(choice: DownloadChoice, count: number): string {
-  const format = choice === "wav" ? "WAV" : choice === "flac" ? "FLAC" : `MP3 ${choice} kbps`;
+  const format = choice === "wav16"
+    ? "WAV 16 bit / 44,1 kHz"
+    : choice === "wav24"
+      ? "WAV 24 bit / 48 kHz"
+      : choice === "flac"
+        ? "FLAC"
+        : `MP3 ${choice} kbps`;
   return count > 1 ? `Conversione in ${format}...` : `Conversione in ${format}...`;
 }
 
 function downloadStartedLabel(choice: DownloadChoice): string {
-  if (choice === "wav") return "Download WAV avviato.";
+  if (choice === "wav16") return "Download WAV 16 bit / 44,1 kHz avviato.";
+  if (choice === "wav24") return "Download WAV 24 bit / 48 kHz avviato.";
   if (choice === "flac") return "Download FLAC avviato.";
   return "Download MP3 avviato.";
 }
@@ -441,14 +455,16 @@ function statusLabel(item: QueueItem): string {
   return "Errore";
 }
 
-function requestBody(url: string, choice: DownloadChoice): { url: string; format: AudioFormat; bitrate?: number } {
-  if (choice === "wav") return { url, format: "wav" };
+function requestBody(url: string, choice: DownloadChoice): { url: string; format: AudioChoiceFormat; bitrate?: number } {
+  if (choice === "wav16") return { url, format: "wav16" };
+  if (choice === "wav24") return { url, format: "wav24" };
   if (choice === "flac") return { url, format: "flac" };
   return { url, format: "mp3", bitrate: choice };
 }
 
 function fallbackFilename(choice: DownloadChoice): string {
-  if (choice === "wav") return "audio-youtube.wav";
+  if (choice === "wav16") return "audio-youtube (16-bit 44.1kHz).wav";
+  if (choice === "wav24") return "audio-youtube (24-bit 48kHz).wav";
   if (choice === "flac") return "audio-youtube.flac";
   return "audio-youtube.mp3";
 }

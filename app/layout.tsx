@@ -18,7 +18,7 @@ const mono = IBM_Plex_Mono({
 });
 
 const description =
-  "Sakso trasforma uno o più link YouTube in audio: WAV non compresso, FLAC lossless, MP3 320 kbps o MP3 256 kbps.";
+  "Sakso trasforma uno o più link YouTube in audio: WAV 16 bit / 44,1 kHz, WAV 24 bit / 48 kHz, FLAC lossless, MP3 320 kbps o MP3 256 kbps.";
 
 export const metadata: Metadata = {
   title: "Sakso",

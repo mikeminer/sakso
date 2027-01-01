@@ -30,12 +30,13 @@
 #define IDC_OPEN 1010
 #define IDC_LOG 1011
 #define IDC_WAV 1012
+#define IDC_WAV24 1013
 
 #define WM_APP_LOG (WM_APP + 1)
 #define WM_APP_DONE (WM_APP + 2)
 
 #define WIN_W 560
-#define WIN_H 740
+#define WIN_H 760
 #define MAX_BATCH_LINKS 50
 #define MAX_URL_TEXT 16384
 
@@ -73,6 +74,7 @@ struct DownloadJob {
     wchar_t dest[MAX_PATH];
     wchar_t format[16];
     wchar_t quality[16];
+    wchar_t postArgs[80];
     int useQuality;
 };
 
@@ -219,6 +221,7 @@ static void SetBusyUi(int busy) {
     EnableWindow(GetDlgItem(g_hwnd, IDC_MP3_320), busy ? FALSE : TRUE);
     EnableWindow(GetDlgItem(g_hwnd, IDC_MP3_256), busy ? FALSE : TRUE);
     EnableWindow(GetDlgItem(g_hwnd, IDC_WAV), busy ? FALSE : TRUE);
+    EnableWindow(GetDlgItem(g_hwnd, IDC_WAV24), busy ? FALSE : TRUE);
 }
 
 static int FileExists(const wchar_t *path) {
@@ -342,8 +345,25 @@ static DWORD RunOneDownload(DownloadJob *job, const wchar_t *url) {
     QuoteArg(jsRuntime, qJsRuntime, MAX_PATH + 32);
     QuoteArg(g_binDir, qBin, MAX_PATH + 8);
 
+    wchar_t qPost[160];
+    qPost[0] = 0;
+    if (job->postArgs[0]) QuoteArg(job->postArgs, qPost, 160);
+
     wchar_t cmd[4096];
-    if (job->useQuality) {
+    if (job->postArgs[0]) {
+        _snwprintf(
+            cmd,
+            4095,
+            L"\"%s\" --no-playlist --newline --no-color --js-runtimes %s --ffmpeg-location %s -x --audio-format %s --postprocessor-args %s -o %s %s",
+            ytdlp,
+            qJsRuntime,
+            qBin,
+            job->format,
+            qPost,
+            qOut,
+            qUrl
+        );
+    } else if (job->useQuality) {
         _snwprintf(
             cmd,
             4095,
@@ -666,9 +686,16 @@ static void StartDownload(void) {
         AppendLogUtf16(L"Incolla un link YouTube valido: watch, youtu.be, Shorts o YouTube Music.\r\n");
         return;
     }
+    job->postArgs[0] = 0;
     if (SendMessageW(GetDlgItem(g_hwnd, IDC_WAV), BM_GETCHECK, 0, 0) == BST_CHECKED) {
         wcscpy(job->format, L"wav");
         wcscpy(job->quality, L"0");
+        wcscpy(job->postArgs, L"ExtractAudio:-acodec pcm_s16le -ar 44100");
+        job->useQuality = 0;
+    } else if (SendMessageW(GetDlgItem(g_hwnd, IDC_WAV24), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+        wcscpy(job->format, L"wav");
+        wcscpy(job->quality, L"0");
+        wcscpy(job->postArgs, L"ExtractAudio:-acodec pcm_s24le -ar 48000");
         job->useQuality = 0;
     } else if (SendMessageW(GetDlgItem(g_hwnd, IDC_MP3_320), BM_GETCHECK, 0, 0) == BST_CHECKED) {
         wcscpy(job->format, L"mp3");
@@ -752,31 +779,38 @@ static void LayoutCreate(HWND hwnd) {
     MakeControl(0, L"BUTTON", L"Incolla", BS_PUSHBUTTON, 430, 97, 110, 28, IDC_PASTE);
 
     MakeControl(0, L"BUTTON", L"FLAC (lossless)", BS_AUTORADIOBUTTON | WS_GROUP, 20, 204, 140, 22, IDC_FLAC);
-    MakeControl(0, L"BUTTON", L"WAV (non compresso)", BS_AUTORADIOBUTTON, 170, 204, 170, 22, IDC_WAV);
-    MakeControl(0, L"BUTTON", L"MP3 320 kbps", BS_AUTORADIOBUTTON, 350, 204, 120, 22, IDC_MP3_320);
-    MakeControl(0, L"BUTTON", L"MP3 256 kbps", BS_AUTORADIOBUTTON, 350, 228, 120, 22, IDC_MP3_256);
+    MakeControl(0, L"BUTTON", L"WAV 16 bit 44,1 kHz", BS_AUTORADIOBUTTON, 170, 204, 180, 22, IDC_WAV);
+    MakeControl(0, L"BUTTON", L"WAV 24 bit 48 kHz", BS_AUTORADIOBUTTON, 360, 204, 170, 22, IDC_WAV24);
+    MakeControl(0, L"BUTTON", L"MP3 320 kbps", BS_AUTORADIOBUTTON, 20, 228, 140, 22, IDC_MP3_320);
+    MakeControl(0, L"BUTTON", L"MP3 256 kbps", BS_AUTORADIOBUTTON, 170, 228, 140, 22, IDC_MP3_256);
     SendMessageW(GetDlgItem(hwnd, IDC_FLAC), BM_SETCHECK, BST_CHECKED, 0);
 
-    MakeControl(0, L"STATIC", L"Cartella di destinazione", SS_LEFT, 20, 258, 240, 18, 0);
-    g_dest = MakeControl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, 20, 278, 400, 26, IDC_DEST);
-    MakeControl(0, L"BUTTON", L"Sfoglia...", BS_PUSHBUTTON, 430, 277, 110, 28, IDC_BROWSE);
+    MakeControl(
+        0, L"STATIC",
+        L"YouTube: Opus 48 kHz compresso. Il WAV 24/48 evita il ricampionamento, senza aggiungere qualità.",
+        SS_LEFT, 20, 252, 520, 32, 0
+    );
 
-    g_download = MakeControl(0, L"BUTTON", L"Scarica", BS_DEFPUSHBUTTON, 20, 318, 160, 34, IDC_DOWNLOAD);
-    g_cancel = MakeControl(0, L"BUTTON", L"Annulla", BS_PUSHBUTTON, 190, 318, 120, 34, IDC_CANCEL);
-    MakeControl(0, L"BUTTON", L"Apri cartella", BS_PUSHBUTTON, 320, 318, 140, 34, IDC_OPEN);
+    MakeControl(0, L"STATIC", L"Cartella di destinazione", SS_LEFT, 20, 288, 240, 18, 0);
+    g_dest = MakeControl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, 20, 308, 400, 26, IDC_DEST);
+    MakeControl(0, L"BUTTON", L"Sfoglia...", BS_PUSHBUTTON, 430, 307, 110, 28, IDC_BROWSE);
+
+    g_download = MakeControl(0, L"BUTTON", L"Scarica", BS_DEFPUSHBUTTON, 20, 348, 160, 34, IDC_DOWNLOAD);
+    g_cancel = MakeControl(0, L"BUTTON", L"Annulla", BS_PUSHBUTTON, 190, 348, 120, 34, IDC_CANCEL);
+    MakeControl(0, L"BUTTON", L"Apri cartella", BS_PUSHBUTTON, 320, 348, 140, 34, IDC_OPEN);
     EnableWindow(g_cancel, FALSE);
 
-    MakeControl(0, L"STATIC", L"Stato", SS_LEFT, 20, 364, 120, 18, 0);
+    MakeControl(0, L"STATIC", L"Stato", SS_LEFT, 20, 394, 120, 18, 0);
     g_log = MakeControl(
         WS_EX_CLIENTEDGE, L"EDIT", L"",
         ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL,
-        20, 384, 520, 250, IDC_LOG
+        20, 414, 520, 230, IDC_LOG
     );
 
     HWND footer = MakeControl(
         0, L"STATIC",
         L"© 2026 ANIMA Industrie Cibernetiche SRLS · anima@industriecibernetiche.it · Licenza AGPL-3.0",
-        SS_LEFT, 20, 646, 520, 32, 0
+        SS_LEFT, 20, 656, 520, 32, 0
     );
     if (footer) SendMessageW(footer, WM_SETFONT, (WPARAM)g_smallFont, TRUE);
 

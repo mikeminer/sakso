@@ -2,10 +2,13 @@
 
 Sakso è un'app web in italiano per incollare uno o più link YouTube, uno per riga, e scaricare l'audio. Funziona con `youtube.com/watch`, `youtu.be`, Shorts e YouTube Music. Dopo l'anteprima di copertina, titolo e canale (quando c'è un solo link) puoi esportare:
 
-- **WAV non compresso**, PCM tramite ffmpeg
+- **WAV 16 bit / 44,1 kHz**, qualità CD, PCM tramite ffmpeg (`pcm_s16le`)
+- **WAV 24 bit / 48 kHz**, PCM tramite ffmpeg (`pcm_s24le`)
 - **FLAC lossless**, convertito direttamente dal miglior flusso audio originale
 - **MP3 320 kbps**
 - **MP3 256 kbps**
+
+YouTube fornisce audio compresso (Opus a 48 kHz). Il WAV 24 bit / 48 kHz evita il ricampionamento, ma non aggiunge qualità. Il WAV 16 bit / 44,1 kHz ricampiona a qualità CD.
 
 Puoi incollare più link, uno per riga. Le righe vuote vengono ignorate, i duplicati vengono rimossi e le righe non valide vengono segnalate senza bloccare i link corretti. Il formato scelto vale per tutta la coda. Il limite è 50 link per volta. Quando almeno due file sono pronti puoi scaricarli insieme in uno ZIP.
 
@@ -240,7 +243,7 @@ Le Release GitHub `v1.1.0` contengono le app portabili:
 - macOS Intel: `Sakso-1.1.0-macos-x64.zip`
 - Ubuntu: `Sakso-1.1.0-linux-x86_64.AppImage` e `Sakso-1.1.0-linux-amd64.deb`
 
-L'app desktop usa la stessa interfaccia della versione web, quindi supporta WAV e i download multipli. Con più link scegli una cartella e i file vengono salvati uno dopo l'altro.
+L'app desktop usa la stessa interfaccia della versione web, quindi supporta WAV 16 bit / 44,1 kHz, WAV 24 bit / 48 kHz e i download multipli. Con più link scegli una cartella e i file vengono salvati uno dopo l'altro.
 
 ## Windows XP SP3 (32-bit)
 
@@ -250,7 +253,7 @@ Windows XP non può eseguire Electron, Node.js o Deno. L'edizione XP è un progr
 
 Lo zip contiene `SaksoXP.exe`, `LEGGIMI-XP.txt` e la cartella `bin\` con `yt-dlp.exe` per Windows XP, QuickJS 32-bit (`qjs.exe`), `ffmpeg.exe` per XP e le DLL necessarie.
 
-Requisiti: Windows XP Service Pack 3, 32 bit. Estrai tutto lo zip, poi apri `SaksoXP.exe`. Incolla uno o più link YouTube, uno per riga, scegli WAV, FLAC lossless, MP3 320 kbps o MP3 256 kbps, conferma la cartella (di default il Desktop) e premi **Scarica**. I link vengono elaborati in sequenza; alla fine compare il riepilogo `X completati, Y errori`.
+Requisiti: Windows XP Service Pack 3, 32 bit. Estrai tutto lo zip, poi apri `SaksoXP.exe`. Incolla uno o più link YouTube, uno per riga, scegli WAV 16 bit 44,1 kHz, WAV 24 bit 48 kHz, FLAC lossless, MP3 320 kbps o MP3 256 kbps, conferma la cartella (di default il Desktop) e premi **Scarica**. I link vengono elaborati in sequenza; alla fine compare il riepilogo `X completati, Y errori`.
 
 Per compilare da Linux servono `g++-mingw-w64-i686`, `mingw-w64-tools`, `p7zip-full`, `zip`, `unzip` e Python 3:
 
@@ -281,7 +284,7 @@ npm run desktop:dist
 
 1. Incolla uno o più link `youtube.com/watch`, `youtu.be`, `youtube.com/shorts` o `music.youtube.com`, uno per riga.
 2. Se c'è un solo link, controlla l'anteprima.
-3. Scegli **Scarica WAV**, **Scarica FLAC**, **Scarica MP3 320 kbps** oppure **Scarica MP3 256 kbps**.
+3. Scegli **Scarica WAV 16 bit 44,1 kHz**, **Scarica WAV 24 bit 48 kHz**, **Scarica FLAC**, **Scarica MP3 320 kbps** oppure **Scarica MP3 256 kbps**.
 4. Segui la coda: ogni file si può riscaricare, e con due o più file pronti compare **Scarica tutto (ZIP)**.
 
 Usa Sakso solo per contenuti che puoi scaricare.

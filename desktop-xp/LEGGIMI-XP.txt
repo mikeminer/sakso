@@ -11,7 +11,7 @@ Come si usa
 1. Estrai tutto lo zip in una cartella (non avviare SaksoXP.exe da dentro lo zip).
 2. Apri SaksoXP.exe.
 3. Incolla uno o più link YouTube, uno per riga (watch, youtu.be, Shorts o YouTube Music).
-4. Scegli WAV non compresso, FLAC lossless, MP3 320 kbps oppure MP3 256 kbps.
+4. Scegli WAV 16 bit 44,1 kHz, WAV 24 bit 48 kHz, FLAC lossless, MP3 320 kbps oppure MP3 256 kbps. YouTube fornisce audio compresso (Opus a 48 kHz): il WAV 24 bit / 48 kHz evita il ricampionamento, ma non aggiunge qualità.
 5. Controlla la cartella di destinazione (di default è il Desktop) e premi Scarica.
 
 I file audio vengono salvati nella cartella scelta, con il titolo del video.
