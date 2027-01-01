@@ -5,9 +5,12 @@ import path from "node:path";
 import { AppError } from "./errors";
 import { ensureRuntime, run } from "./runtime";
 import {
+  audioFileExtension,
   formatDuration,
   isAllowedThumbnail,
+  isWavChoice,
   MAX_DURATION_SECONDS,
+  wavPostprocessorArgs,
   type AudioChoice,
   type ParsedYoutubeUrl,
 } from "./youtube";
@@ -79,7 +82,7 @@ export async function downloadAudio(options: {
 
   const outputTemplate = path.join(options.workDir, "audio.%(ext)s");
   const formatArgs = audioFormatArgs(options.choice);
-  const embedThumbnail = options.choice.format !== "wav";
+  const embedThumbnail = !isWavChoice(options.choice.format);
   await run(
     tools.ytDlp,
     [
@@ -110,10 +113,10 @@ export async function downloadAudio(options: {
     },
   );
 
-  const filePath = await findOutputAudio(options.workDir, options.choice.format);
+  const filePath = await findOutputAudio(options.workDir, audioFileExtension(options.choice.format));
   const infoStat = await stat(filePath);
   if (infoStat.size < 1000) {
-    throw new AppError(conversionFailedMessage(options.choice.format), 500);
+    throw new AppError(conversionFailedMessage(options.choice), 500);
   }
 
   return { filePath, title: info.title, channel: info.channel };
@@ -194,21 +197,29 @@ async function fetchOembed(parsed: ParsedYoutubeUrl): Promise<VideoInfo | null> 
   }
 }
 
-function audioFormatArgs(choice: AudioChoice): string[] {
+export function audioFormatArgs(choice: AudioChoice): string[] {
   if (choice.format === "flac") return ["--audio-format", "flac"];
-  if (choice.format === "wav") return ["--audio-format", "wav"];
+  if (choice.format === "wav16" || choice.format === "wav24") {
+    return [
+      "--audio-format",
+      "wav",
+      "--postprocessor-args",
+      wavPostprocessorArgs(choice.format),
+    ];
+  }
   return ["--audio-format", "mp3", "--audio-quality", `${choice.bitrate}K`];
 }
 
 function conversionMessage(choice: AudioChoice): string {
   if (choice.format === "flac") return "Conversione in FLAC...";
-  if (choice.format === "wav") return "Conversione in WAV...";
+  if (choice.format === "wav16") return "Conversione in WAV 16 bit / 44,1 kHz...";
+  if (choice.format === "wav24") return "Conversione in WAV 24 bit / 48 kHz...";
   return `Conversione in MP3 ${choice.bitrate} kbps...`;
 }
 
-function conversionFailedMessage(format: AudioChoice["format"]): string {
-  if (format === "flac") return "Conversione FLAC non riuscita. Riprova.";
-  if (format === "wav") return "Conversione WAV non riuscita. Riprova.";
+function conversionFailedMessage(choice: AudioChoice): string {
+  if (choice.format === "flac") return "Conversione FLAC non riuscita. Riprova.";
+  if (isWavChoice(choice.format)) return "Conversione WAV non riuscita. Riprova.";
   return "Conversione MP3 non riuscita. Riprova.";
 }
 
@@ -224,10 +235,19 @@ function progressMessage(chunk: string, choice: AudioChoice): string | null {
   return null;
 }
 
-async function findOutputAudio(workDir: string, format: AudioChoice["format"]): Promise<string> {
+async function findOutputAudio(workDir: string, format: ReturnType<typeof audioFileExtension>): Promise<string> {
   const entries = await readdir(workDir);
   const match = entries.find((name) => name.toLowerCase().endsWith(`.${format}`));
-  if (!match) throw new AppError(conversionFailedMessage(format), 500);
+  if (!match) {
+    throw new AppError(
+      format === "flac"
+        ? "Conversione FLAC non riuscita. Riprova."
+        : format === "wav"
+          ? "Conversione WAV non riuscita. Riprova."
+          : "Conversione MP3 non riuscita. Riprova.",
+      500,
+    );
+  }
   return path.join(workDir, match);
 }
 

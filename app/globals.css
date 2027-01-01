@@ -330,6 +330,10 @@ button:disabled {
   line-height: 1.45;
 }
 
+.downloads .wav-hint {
+  margin: 2px 0 4px;
+}
+
 .license {
   margin-top: auto;
   padding-top: 28px;

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   audioContentType,
+  audioFileExtension,
   contentDisposition,
+  filenameForChoice,
   formatDuration,
   MAX_BATCH_LINKS,
   parseAudioChoice,
@@ -11,6 +13,7 @@ import {
   parseYoutubeBatch,
   parseYoutubeUrl,
   sanitizeFilename,
+  wavPostprocessorArgs,
 } from "../lib/youtube.ts";
 import { buildZipStore, crc32, uniqueZipNames } from "../lib/zip.ts";
 
@@ -60,14 +63,24 @@ test("sanitizes download filenames and bitrates", () => {
   assert.equal(parseBitrate("320"), 320);
   assert.equal(parseBitrate(128), null);
   assert.deepEqual(parseAudioChoice("flac", undefined), { format: "flac", bitrate: null });
-  assert.deepEqual(parseAudioChoice("wav", undefined), { format: "wav", bitrate: null });
+  assert.deepEqual(parseAudioChoice("wav", undefined), { format: "wav16", bitrate: null });
+  assert.deepEqual(parseAudioChoice("wav16", undefined), { format: "wav16", bitrate: null });
+  assert.deepEqual(parseAudioChoice("wav24", undefined), { format: "wav24", bitrate: null });
   assert.deepEqual(parseAudioChoice("mp3", 256), { format: "mp3", bitrate: 256 });
   assert.deepEqual(parseAudioChoice(undefined, 320), { format: "mp3", bitrate: 320 });
   assert.equal(parseAudioChoice("ogg", 320), null);
   assert.equal(parseAudioChoice("mp3", 128), null);
   assert.equal(audioContentType("wav"), "audio/wav");
+  assert.equal(audioContentType("wav16"), "audio/wav");
+  assert.equal(audioContentType("wav24"), "audio/wav");
   assert.equal(audioContentType("flac"), "audio/flac");
   assert.equal(audioContentType("mp3"), "audio/mpeg");
+  assert.equal(audioFileExtension("wav16"), "wav");
+  assert.equal(audioFileExtension("wav24"), "wav");
+  assert.equal(filenameForChoice("Canzone estate", { format: "wav16", bitrate: null }), "Canzone estate (16-bit 44.1kHz).wav");
+  assert.equal(filenameForChoice("Canzone estate", { format: "wav24", bitrate: null }), "Canzone estate (24-bit 48kHz).wav");
+  assert.equal(wavPostprocessorArgs("wav16"), "ExtractAudio:-acodec pcm_s16le -ar 44100");
+  assert.equal(wavPostprocessorArgs("wav24"), "ExtractAudio:-acodec pcm_s24le -ar 48000");
   assert.match(contentDisposition("Caffè.mp3"), /filename\*=UTF-8''Caff%C3%A8\.mp3/);
   assert.match(contentDisposition("Caffè.flac"), /filename\*=UTF-8''Caff%C3%A8\.flac/);
   assert.match(contentDisposition("Caffè.wav"), /filename\*=UTF-8''Caff%C3%A8\.wav/);

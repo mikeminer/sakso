@@ -4,9 +4,10 @@ import path from "node:path";
 import { AppError } from "./errors";
 import { downloadAudio, jobsRoot, removeDir } from "./ytdlp";
 import {
+  audioFileExtension,
+  filenameForChoice,
   parseAudioChoice,
   parseYoutubeUrl,
-  sanitizeFilename,
   type AudioFormat,
 } from "./youtube";
 
@@ -35,7 +36,9 @@ export async function convertAudio(url: unknown, formatValue: unknown, bitrateVa
   const parsed = typeof url === "string" ? parseYoutubeUrl(url) : null;
   if (!parsed) throw new AppError("Incolla un link YouTube valido.", 400);
   const choice = parseAudioChoice(formatValue, bitrateValue);
-  if (!choice) throw new AppError("Scegli WAV, FLAC, MP3 320 kbps oppure MP3 256 kbps.", 400);
+  if (!choice) {
+    throw new AppError("Scegli WAV 16 bit 44,1 kHz, WAV 24 bit 48 kHz, FLAC, MP3 320 kbps oppure MP3 256 kbps.", 400);
+  }
 
   const workDir = path.join(jobsRoot(), randomBytes(16).toString("hex"));
   try {
@@ -47,9 +50,9 @@ export async function convertAudio(url: unknown, formatValue: unknown, bitrateVa
     });
     return {
       filePath: result.filePath,
-      filename: sanitizeFilename(result.title, choice.format),
+      filename: filenameForChoice(result.title, choice),
       workDir,
-      format: choice.format,
+      format: audioFileExtension(choice.format),
     };
   } catch (error) {
     await removeDir(workDir);

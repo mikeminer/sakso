@@ -88,10 +88,32 @@ export function formatDuration(totalSeconds: number | null | undefined): string 
 }
 
 export type AudioFormat = "mp3" | "flac" | "wav";
+export type WavChoiceFormat = "wav16" | "wav24";
+export type AudioChoiceFormat = AudioFormat | WavChoiceFormat;
 
 export const MAX_BATCH_LINKS = 50;
 
-export function sanitizeFilename(title: string, format: AudioFormat = "mp3"): string {
+export function isWavChoice(format: string): format is "wav" | WavChoiceFormat {
+  return format === "wav" || format === "wav16" || format === "wav24";
+}
+
+export function audioFileExtension(format: AudioChoiceFormat): AudioFormat {
+  if (format === "flac") return "flac";
+  if (format === "mp3") return "mp3";
+  return "wav";
+}
+
+export function wavFilenameSuffix(format: WavChoiceFormat): string {
+  return format === "wav24" ? "(24-bit 48kHz)" : "(16-bit 44.1kHz)";
+}
+
+export function wavPostprocessorArgs(format: WavChoiceFormat): string {
+  return format === "wav24"
+    ? "ExtractAudio:-acodec pcm_s24le -ar 48000"
+    : "ExtractAudio:-acodec pcm_s16le -ar 44100";
+}
+
+export function sanitizeFilename(title: string, format: AudioFormat = "mp3", suffix = ""): string {
   const cleaned = title
     .normalize("NFKC")
     .replace(/\.(mp3|flac|wav)$/i, "")
@@ -101,7 +123,16 @@ export function sanitizeFilename(title: string, format: AudioFormat = "mp3"): st
     .slice(0, 120)
     .replace(/[. ]+$/g, "");
   const base = cleaned || "audio-youtube";
-  return `${base}.${format}`;
+  const extra = suffix.trim();
+  return extra ? `${base} ${extra}.${format}` : `${base}.${format}`;
+}
+
+export function filenameForChoice(title: string, choice: AudioChoice): string {
+  const extension = audioFileExtension(choice.format);
+  if (choice.format === "wav16" || choice.format === "wav24") {
+    return sanitizeFilename(title, extension, wavFilenameSuffix(choice.format));
+  }
+  return sanitizeFilename(title, extension);
 }
 
 export function contentDisposition(filename: string): string {
@@ -125,20 +156,22 @@ export function parseBitrate(value: unknown): Bitrate | null {
 export type AudioChoice =
   | { format: "mp3"; bitrate: Bitrate }
   | { format: "flac"; bitrate: null }
-  | { format: "wav"; bitrate: null };
+  | { format: "wav16"; bitrate: null }
+  | { format: "wav24"; bitrate: null };
 
 export function parseAudioChoice(formatValue: unknown, bitrateValue: unknown): AudioChoice | null {
   if (formatValue === "flac") return { format: "flac", bitrate: null };
-  if (formatValue === "wav") return { format: "wav", bitrate: null };
+  if (formatValue === "wav" || formatValue === "wav16") return { format: "wav16", bitrate: null };
+  if (formatValue === "wav24") return { format: "wav24", bitrate: null };
   if (formatValue != null && formatValue !== "mp3") return null;
   const bitrate = parseBitrate(bitrateValue);
   if (!bitrate) return null;
   return { format: "mp3", bitrate };
 }
 
-export function audioContentType(format: AudioFormat): string {
+export function audioContentType(format: AudioChoiceFormat): string {
   if (format === "flac") return "audio/flac";
-  if (format === "wav") return "audio/wav";
+  if (isWavChoice(format)) return "audio/wav";
   return "audio/mpeg";
 }
 
